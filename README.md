@@ -19,6 +19,7 @@ The name comes from the [Harkness table](https://en.wikipedia.org/wiki/Harkness_
 Pre-development. The v1 design is settled.
 
 - [docs/SPEC.md](docs/SPEC.md): product spec
+- [docs/DESIGN.md](docs/DESIGN.md): visual design and aesthetic
 - [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md): v1 milestones
 - [docs/GLOSSARY.md](docs/GLOSSARY.md): shared vocabulary
 - [docs/OPEN-QUESTIONS.md](docs/OPEN-QUESTIONS.md): decisions still to be made

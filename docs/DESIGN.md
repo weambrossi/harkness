@@ -1,0 +1,238 @@
+# Harkness: Design
+
+> **Clean like Notion, drawn on graph paper.**
+> The interface is calm, neutral, and quiet. A faint graph-paper page sits behind everything, a few stationery touches (highlighter strokes, sticky notes) add warmth, and the **students are the only lively thing on screen**.
+
+## Principles
+
+1. **Notion first.** Neutral surfaces, plain sans-serif, thin hairlines, generous whitespace. When unsure, do what Notion would do.
+2. **Paper underneath.** Every screen sits on a faint graph-paper grid. Content lives on plain white panels on top of it.
+3. **Colour means "which classroom".** Accent colour exists to tell classrooms (and their concepts) apart, like calendars in Google Calendar. It is never decoration.
+4. **Stationery is a seasoning.** Only highlighter strokes and sticky notes, only in the places listed below.
+5. **The class is alive. The app is calm.** Animation belongs to the students. The UI just fades.
+
+---
+
+## Colour
+
+### Surfaces and ink
+
+| Token | Light | Dark (Notion dark) | Use |
+|---|---|---|---|
+| `--paper` | `#FBFAF7` | `#191919` | Page background (with grid) |
+| `--panel` | `#FFFFFF` | `#202020` | Content panels, cards, sidebar |
+| `--panel-hover` | `#F7F6F3` | `#2A2A2A` | Hovered rows and items |
+| `--ink` | `#1B2233` | `#E6E6E4` | Primary text, primary button fill |
+| `--ink-muted` | `#6B7080` | `#9B9B9B` | Secondary text, labels |
+| `--ink-faint` | `#A3A7B3` | `#5F5F5F` | Placeholders, disabled |
+| `--line` | `#E9E8E4` | `#2F2F2F` | 1px borders and dividers |
+| `--focus` | `#2F56C4` | `#7FA2FF` | Focus rings |
+
+### Graph-paper grid
+A fixed background on `--paper` with a minor and a major grid, adapted from the reference site and made fainter.
+
+| | Light | Dark |
+|---|---|---|
+| Grid colour | `rgb(47 86 196)` (blue) | `rgb(255 255 255)` |
+| Minor lines | 1px every **16px**, 5% opacity | 1px every 16px, 3% opacity |
+| Major lines | 1px every **80px**, 9% opacity | 1px every 80px, 5% opacity |
+
+```css
+body {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(rgb(var(--grid) / var(--grid-minor)) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--grid) / var(--grid-minor)) 1px, transparent 1px),
+    linear-gradient(rgb(var(--grid) / var(--grid-major)) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--grid) / var(--grid-major)) 1px, transparent 1px);
+  background-size: 16px 16px, 16px 16px, 80px 80px, 80px 80px;
+  background-attachment: fixed;
+}
+```
+
+### Classroom palette (the only accents)
+Each classroom picks **one** colour from this fixed palette when it's created. Users can't enter a custom colour, so every option is guaranteed to look good in both themes.
+
+| Name | Hex |
+|---|---|
+| Yellow | `#FFE45C` |
+| Pink | `#FF94C2` |
+| Blue | `#8EC5FF` |
+| Mint | `#9FE8C8` |
+| Orange | `#FFB070` |
+| Lavender | `#C6A8FF` |
+| Coral | `#FF9F8A` |
+| Sage | `#B5CF84` |
+
+**Where the classroom colour appears:**
+- the colour tab next to the classroom in the sidebar
+- its sticky-note card in the classroom grid
+- the highlighter stroke under its page title (H1)
+- the highlighter swipe on secondary buttons while inside that classroom
+- **concept strength** in the Progress view, at three intensities of the classroom's colour: ~25% = weak, ~55% = okay, 100% = strong
+
+**Where it never appears:** students (the avatar *is* their identity), body text, borders, large backgrounds.
+
+Outside any classroom (home, settings), the default accent is **yellow**. Text selection is always yellow (`#FFE45C` with `--ink` text).
+
+**Dark mode:** sticky notes keep the full colour with dark ink text (`#1B2233`). Highlighter strokes *behind light text* drop to ~35% opacity so the text stays readable.
+
+---
+
+## Typography
+
+| Role | Font | Notes |
+|---|---|---|
+| Interface (everything by default) | **Inter**, 400 / 500 / 600 | Notion-style plain sans. |
+| Display moments only | **Instrument Serif**, italic, 400 | The "handwritten notebook" accent. |
+
+Use **Instrument Serif** *only* for: the Harkness wordmark, classroom titles on the classroom page, the session score in the report, and empty-state headlines. Everything else is Inter.
+
+| Style | Size / line height | Weight |
+|---|---|---|
+| Display (serif) | 40 / 44 | 400 italic |
+| H1 | 30 / 38 | 600 |
+| H2 | 20 / 28 | 600 |
+| H3 | 16 / 24 | 600 |
+| Body | 15 / 24 | 400 |
+| Small | 13 / 20 | 400 |
+| Label | 12 / 16, uppercase, +0.06em tracking | 500 |
+
+---
+
+## Shape, borders, and elevation
+
+| | Value |
+|---|---|
+| Interface corners | **6px** (inputs, buttons, panels), 8px for large panels |
+| Borders | **1px `--line`**. No heavy outlines in the interface. |
+| Shadows | None by default. Popovers and menus only: `0 4px 16px rgb(0 0 0 / .08)` (dark: `/ .4`). |
+| Spacing | 4px base scale: 4, 8, 12, 16, 24, 32, 48, 64 |
+| Icons | **Lucide**, 16px / 1.5 stroke, `--ink-muted` |
+
+### Cut-paper look (sticky notes only)
+Sticky notes break the Notion rules on purpose, so they read as stationery on the page:
+- **2px** corners (cut paper, not rounded)
+- fill = classroom colour, text = `#1B2233` in both themes
+- tiny random tilt of **−1.5° to +1.5°**, consistent per card (seeded by its ID)
+- soft "lifted paper" shadow: `0 1px 0 rgb(0 0 0 / .06), 0 6px 12px -6px rgb(0 0 0 / .18)`
+- on hover the card straightens to 0° and lifts slightly
+
+---
+
+## Stationery touches (only these)
+
+### Highlighter stroke
+A slightly irregular marker swipe behind text: an SVG or `background` band covering the lower ~60% of the text height, slightly wider than the text, with softly ragged ends.
+- **H1 page titles:** a stroke under the title in the classroom colour (yellow outside classrooms). Smaller headings stay plain.
+- **Secondary and text buttons:** the stroke **swipes in from left to right on hover** (~180ms).
+- **Primary buttons** stay solid ink (`--ink` fill, white text; dark: light fill, dark text), like Notion.
+
+### Sticky notes
+Used as **choice cards**:
+- the **classroom grid** on the home page: one sticky note per classroom in its colour
+- the **Guided / Open mode choice** when starting a session
+
+All other cards are plain white Notion panels.
+
+**Not used:** washi tape, margin rules, doodles, paper textures.
+
+---
+
+## Layout
+
+### App shell (Notion-style)
+- **Left sidebar** (`--panel`, 240px, 1px right border): Harkness wordmark, Home, the classroom list (each row has its colour tab), "+ New classroom", Saved students, Settings, and the theme toggle at the bottom.
+- **Main area:** the graph-paper page, with content in a centred white panel (max ~960px) or directly on the paper for grid views.
+- **Classroom page:** serif title with a highlighter stroke, and tabs: **Material · Concepts · Students · Sessions · Progress**.
+
+### Classroom screen (live session)
+Deliberately simple: **see the students, see their hands, hear and read their questions, keep teaching.**
+
+```
+┌───────────────────────────────────────────────────────────┐
+│  Bio Unit 3  ·  Concept 2/4: Light reactions   ⏱ 07:42  ✕ │  ← slim top bar
+├───────────────────────────────────────────────────────┬───┤
+│                                                       │ W │
+│        (Ana)    (Ben)  ✋   (Cleo)    (Dev)            │ h │
+│      ╭───────────────────────────────────────╮        │ i │  ← whiteboard tab
+│     (Eli)                                (Fay)        │ t │    (right edge)
+│      ╰───────────────────────────────────────╯        │ e │
+│                    graph-paper floor                  │   │
+│ ┌───────────────────────────────────────────────────┐ │   │
+│ │ [portrait]  Ben                                   │ │   │  ← dialogue box
+│ │ "Wait, where does the oxygen actually come from?" │ │   │
+│ └───────────────────────────────────────────────────┘ │   │
+└───────────────────────────────────────────────────────┴───┘
+```
+
+- **Sidebar is hidden** during a session for focus.
+- **Teacher's-eye view:** you stand at the head of the table. A clean, flat drawing of an oval Harkness table sits in gentle perspective on the graph paper, with the students seated along the far end and both sides, facing you. There's no illustrated room: the graph paper *is* the room.
+- **Raised hands:** the student's avatar switches to its hand-raised state and a small ✋ badge appears. Hover shows their name. Click them (or say their name) to call on them.
+- **Dialogue box:** a game-style dialogue box anchored at the bottom. When a student speaks, their **portrait** pops in on the left, their name sits above the text, and the question **types out in sync with their ElevenLabs voice**. It stays until you start answering, then folds into a small **question stack** (bottom-right) that opens the full transcript.
+- **Live captions:** while *you* speak, the same bottom area shows your words as a one-to-two-line caption that fades as you go. While typing, it becomes the text input.
+- **Whiteboard:** a tab on the **right edge**. Clicking it slides the Excalidraw whiteboard over about two-thirds of the screen. The class shrinks to a strip of mini avatars so raised hands stay visible. Esc or clicking the class closes it.
+- **Top bar:** classroom name (with a small colour tab), current concept (Guided mode), timer, and end session. When the timer hits 0 it reads "Time's up: no new questions" and the end button becomes primary.
+
+---
+
+## Students (avatars)
+
+Students are the fun, lively part of the app.
+
+### Styles
+Four avatar styles, which **can be mixed in one classroom**, plus uploaded photos:
+
+| Style | Look | How it's made |
+|---|---|---|
+| **Blob** | Flat, bold geometric shapes with simple faces | SVG in code, with separate eye and mouth layers. **Ships first.** |
+| **Crayon** | Hand-drawn, textured little creatures | Image set per state, generated later |
+| **Chibi** | Angular 2D low-poly characters with outlines | Image set per state, generated later |
+| **Low-poly 3D** | PS1-era low-poly 3D characters | Pre-rendered image set per state, generated later |
+| **Photo** | Any uploaded image | Fallback states (below) |
+
+All characters are **original**. The references set the *style*; we never reuse existing game or brand characters.
+
+Preset students come in matching sets (e.g. a Blob class), so a default class looks cohesive.
+
+### Expression states
+Every avatar has five states:
+
+| State | When |
+|---|---|
+| **Idle** | Listening (default) |
+| **Thinking** | The class is reviewing what you just said |
+| **Hand raised** | Has a question waiting |
+| **Confused** | Your answer didn't resolve their question |
+| **Happy** | Your answer landed |
+
+Blobs change state by swapping SVG face and arm parts. Image-based styles swap images. **Fallback** for a style without all five images yet, or for photos: use the idle image, plus a ✋ badge for hand raised and a small reaction bubble (… / ? / ✓) for the other states.
+
+---
+
+## Motion
+
+| Element | Motion |
+|---|---|
+| Interface | Quick fades and slides, 120–180ms ease-out. No bounce, no scale-pop. |
+| Highlighter hover | Left-to-right swipe, 180ms |
+| Sticky note hover | Straighten tilt + lift, 150ms |
+| Students: idle | Slow, gentle bob (~3s loop), offset per student so they don't move in sync |
+| Students: hand raised | Arm/hand pops up with a small overshoot, then a slow wave |
+| Students: state change | 150ms crossfade or face swap, with a tiny squash on Happy |
+| Dialogue box | Slides up 200ms, portrait pops in, text types out in time with the voice |
+
+**`prefers-reduced-motion`:** all student loops stop, hand raises appear without the pop, text appears instantly, and highlighter swipes become instant fills.
+
+---
+
+## Theming
+
+- **Light** (default) and **dark** (Notion dark), following the **system setting** by default, with a toggle in the sidebar.
+- All colours are CSS variables (tokens above), mapped to Tailwind and shadcn/ui theme variables, so no component hard-codes a colour.
+
+## Reference
+
+- Grid paper and highlighter palette adapted from the stylesheet of [Jadual](https://haziqlucii.github.io/jadual-site/) (blue grid on paper, highlighter colours `#FFE45C`, `#FF94C2`, `#8EC5FF`, `#9FE8C8`, `#FFB070`).
+- Interface feel: Notion.
+- Avatar styles: flat geometric blob characters, hand-drawn crayon creatures, 2D low-poly chibi, PS1-style low-poly 3D.

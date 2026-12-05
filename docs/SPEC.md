@@ -58,7 +58,7 @@ After upload, a strong model pulls out the material's **key concepts**, each wit
 | Setting | Notes |
 |---|---|
 | **Name** | Shown at the table. Also how the teacher calls on them by voice. |
-| **Avatar** | Pick one or **upload any photo**. |
+| **Avatar** | One of four styles (Blob, Crayon, Chibi, Low-poly 3D) or **upload any photo**. Styles can be mixed in a class. See [DESIGN.md](DESIGN.md#students-avatars). |
 | **Persona** | Personality and questioning style (curious, skeptic, confused, overachiever, quiet…). |
 | **Knowledge level** | Separate slider (beginner → advanced), independent of persona, so a *beginner skeptic* is possible. |
 | **Voice** | Chosen from a list of ElevenLabs voices. |
@@ -93,10 +93,12 @@ The teacher picks:
 - The report is generated when the teacher ends the session.
 
 ### The classroom screen
-- A **Harkness table** with the students seated around it.
-- A **whiteboard** (visual aid for the teacher only; students can't see it).
-- The **outline / current concept** (Guided mode).
-- A transcript of what's been said, including student questions as text.
+Kept simple; see [DESIGN.md](DESIGN.md#classroom-screen-live-session) for the layout.
+- A **teacher's-eye view** of a Harkness table with the students seated around it.
+- Questions appear in a **dialogue box** at the bottom with the student's portrait, read aloud and typed out. The same area shows **live captions** of the teacher's speech.
+- A **whiteboard** that slides in from the right edge (a visual aid for the teacher only; students can't see it).
+- A top bar with the **current concept** (Guided mode) and the **timer**.
+- A collapsible question stack that opens the full transcript.
 
 ---
 
