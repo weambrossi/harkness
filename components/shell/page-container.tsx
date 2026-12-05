@@ -1,0 +1,31 @@
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
+
+/** Centred content column on the graph paper (max ~960px). */
+export function PageContainer({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("mx-auto w-full max-w-[960px] px-8 py-12", className)}>{children}</div>;
+}
+
+/** Plain white Notion panel. */
+export function Panel({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("rounded-lg border border-line bg-panel", className)}>{children}</div>;
+}
+
+/** Serif empty-state headline (one of the few allowed serif moments). */
+export function EmptyState({
+  title,
+  children,
+  action,
+}: {
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
+      <p className="text-display text-ink">{title}</p>
+      {children && <p className="max-w-md text-body text-ink-muted">{children}</p>}
+      {action && <div className="mt-2">{action}</div>}
+    </div>
+  );
+}

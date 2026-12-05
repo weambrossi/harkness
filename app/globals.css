@@ -1,0 +1,326 @@
+@import "tailwindcss";
+
+/* Dark mode follows data-theme on <html> (set before paint by the theme
+   script in app/layout.tsx), falling back to the system setting. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ───────────── Tokens (docs/DESIGN.md "Colour") ───────────── */
+
+:root {
+  --paper: #fbfaf7;
+  --panel: #ffffff;
+  --panel-hover: #f7f6f3;
+  --ink: #1b2233;
+  --ink-muted: #6b7080;
+  --ink-faint: #a3a7b3;
+  --line: #e9e8e4;
+  --focus: #2f56c4;
+  --danger: #c4352f;
+
+  /* Graph paper */
+  --grid: 47 86 196;
+  --grid-minor: 0.05;
+  --grid-major: 0.09;
+
+  /* Popover shadow */
+  --shadow-pop: 0 4px 16px rgb(0 0 0 / 0.08);
+
+  /* Classroom accent. Yellow outside any classroom; classroom pages override. */
+  --accent: #ffe45c;
+  /* Highlighter strokes are full strength in light mode. */
+  --hl-opacity: 1;
+
+  /* Ink used on sticky notes in both themes */
+  --sticky-ink: #1b2233;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #191919;
+    --panel: #202020;
+    --panel-hover: #2a2a2a;
+    --ink: #e6e6e4;
+    --ink-muted: #9b9b9b;
+    --ink-faint: #5f5f5f;
+    --line: #2f2f2f;
+    --focus: #7fa2ff;
+    --danger: #e5534b;
+    --grid: 255 255 255;
+    --grid-minor: 0.03;
+    --grid-major: 0.05;
+    --shadow-pop: 0 4px 16px rgb(0 0 0 / 0.4);
+    --hl-opacity: 0.35;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper: #191919;
+  --panel: #202020;
+  --panel-hover: #2a2a2a;
+  --ink: #e6e6e4;
+  --ink-muted: #9b9b9b;
+  --ink-faint: #5f5f5f;
+  --line: #2f2f2f;
+  --focus: #7fa2ff;
+  --danger: #e5534b;
+  --grid: 255 255 255;
+  --grid-minor: 0.03;
+  --grid-major: 0.05;
+  --shadow-pop: 0 4px 16px rgb(0 0 0 / 0.4);
+  --hl-opacity: 0.35;
+  color-scheme: dark;
+}
+
+/* Map tokens into Tailwind so components never hard-code colours. */
+@theme inline {
+  --color-paper: var(--paper);
+  --color-panel: var(--panel);
+  --color-panel-hover: var(--panel-hover);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-line: var(--line);
+  --color-focus: var(--focus);
+  --color-danger: var(--danger);
+  --color-accent: var(--accent);
+  --color-sticky-ink: var(--sticky-ink);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
+
+  --radius-sm: 2px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  --shadow-pop: var(--shadow-pop);
+}
+
+/* Type scale (docs/DESIGN.md "Typography") */
+@utility text-display {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 40px;
+  line-height: 44px;
+}
+@utility text-h1 {
+  font-size: 30px;
+  line-height: 38px;
+  font-weight: 600;
+}
+@utility text-h2 {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+@utility text-h3 {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+@utility text-body {
+  font-size: 15px;
+  line-height: 24px;
+}
+@utility text-small {
+  font-size: 13px;
+  line-height: 20px;
+}
+@utility text-label {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* ───────────── Base ───────────── */
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 24px;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(rgb(var(--grid) / var(--grid-minor)) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--grid) / var(--grid-minor)) 1px, transparent 1px),
+    linear-gradient(rgb(var(--grid) / var(--grid-major)) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--grid) / var(--grid-major)) 1px, transparent 1px);
+  background-size:
+    16px 16px,
+    16px 16px,
+    80px 80px,
+    80px 80px;
+  background-attachment: fixed;
+}
+
+::selection {
+  background: #ffe45c;
+  color: #1b2233;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ───────────── Stationery (docs/DESIGN.md "Stationery touches") ───────────── */
+
+/* Highlighter stroke: a ragged marker band behind the lower ~60% of the text. */
+.hl {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+}
+.hl::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -0.18em;
+  right: -0.18em;
+  bottom: 0.04em;
+  height: 0.62em;
+  background: var(--hl-color, var(--accent));
+  opacity: var(--hl-opacity);
+  border-radius: 2px;
+  transform: rotate(-0.6deg);
+  -webkit-mask: var(--hl-mask) center / 100% 100% no-repeat;
+  mask: var(--hl-mask) center / 100% 100% no-repeat;
+}
+
+/* Secondary/text buttons: the stroke swipes in left → right on hover. */
+.hl-swipe::before {
+  transform: rotate(-0.6deg) scaleX(0);
+  transform-origin: left center;
+  transition: transform 180ms ease-out;
+}
+.hl-swipe:hover::before,
+.hl-swipe:focus-visible::before {
+  transform: rotate(-0.6deg) scaleX(1);
+}
+
+:root {
+  /* Soft ragged ends for the highlighter band. */
+  --hl-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'><path d='M2 3 C 20 1, 60 2, 98 1 L 99 6 L 97 11 L 100 16 L 97 19 C 60 18, 30 20, 3 18 L 0 13 L 2 9 L 0 5 Z' fill='black'/></svg>");
+}
+
+/* Sticky notes: cut paper with a seeded tilt (--tilt set inline). */
+.sticky {
+  border-radius: 2px;
+  color: var(--sticky-ink);
+  transform: rotate(var(--tilt, 0deg));
+  box-shadow:
+    0 1px 0 rgb(0 0 0 / 0.06),
+    0 6px 12px -6px rgb(0 0 0 / 0.18);
+  transition:
+    transform 150ms ease-out,
+    box-shadow 150ms ease-out;
+}
+.sticky:hover,
+.sticky:focus-visible {
+  transform: rotate(0deg) translateY(-2px);
+  box-shadow:
+    0 1px 0 rgb(0 0 0 / 0.06),
+    0 10px 18px -8px rgb(0 0 0 / 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hl-swipe::before {
+    transition: none;
+  }
+  .sticky {
+    transition: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ───────────── Students (docs/DESIGN.md "Motion") ───────────── */
+
+@keyframes blob-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@keyframes blob-arm-pop {
+  0% { transform: scaleY(0.2); }
+  70% { transform: scaleY(1.08); }
+  100% { transform: scaleY(1); }
+}
+@keyframes blob-wave {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(10deg); }
+}
+@keyframes blob-squash {
+  0% { transform: scale(1, 1); }
+  35% { transform: scale(1.06, 0.92); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes face-swap {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pop-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes slide-up {
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes soft-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.blob .blob-body {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: blob-bob 3s ease-in-out infinite;
+  animation-delay: var(--bob-delay, 0s);
+}
+.blob .blob-body.blob-squash {
+  animation: blob-squash 320ms ease-out 1, blob-bob 3s ease-in-out 320ms infinite;
+}
+.blob .blob-face {
+  animation: face-swap 150ms ease-out;
+}
+.blob .blob-arm-raised {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: blob-arm-pop 260ms cubic-bezier(0.3, 1.4, 0.5, 1) 1, blob-wave 1.6s ease-in-out 400ms infinite;
+}
+.anim-pop { animation: pop-in 220ms ease-out; }
+.anim-slide-up { animation: slide-up 200ms ease-out; }
+.anim-fade { animation: fade-in 150ms ease-out; }
+.anim-pulse { animation: soft-pulse 1.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .blob .blob-body,
+  .blob .blob-body.blob-squash,
+  .blob .blob-arm-raised,
+  .blob .blob-face,
+  .anim-pop,
+  .anim-slide-up,
+  .anim-pulse {
+    animation: none !important;
+  }
+}

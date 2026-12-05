@@ -1,0 +1,370 @@
+import "server-only";
+import { eq, inArray } from "drizzle-orm";
+import { createId } from "@paralleldrive/cuid2";
+import { conceptSources, materialChunks } from "@/db/schema";
+import { getDb, type Db } from "@/lib/server/db";
+import { getClassroom } from "@/lib/server/classrooms";
+import { runJob } from "@/lib/server/ai/run";
+import { CLASS_REVIEW_INSTRUCTIONS, ClassReviewSchema, JUDGE_INSTRUCTIONS, JudgeAnswerSchema, classReviewPrompt, judgePrompt } from "@/lib/server/ai/prompts/live";
+import { serialize } from "@/lib/server/queue";
+import {
+  eligibleFollowUps,
+  expiredHands,
+  isNaturalBreak,
+  openQuestionFor,
+  raisedQuestions,
+  replay,
+  timerIsDue,
+  unreviewedUtterances,
+  validateAction,
+  type LiveState,
+} from "@/lib/session/machine";
+import { chooseHands } from "@/lib/session/handRaisePolicy";
+import { pickExcerpts, type ExcerptCandidate } from "@/lib/session/excerpts";
+import { TUNING } from "@/lib/session/tuning";
+import type { LiveAction, NewEvent, SessionEvent } from "@/lib/session/types";
+import { appendEvents, loadBundle, loadEvents, type SessionBundle } from "./store";
+import { onSessionEnded } from "./hooks";
+
+export type LiveDeps = { db?: Db; rng?: () => number; now?: () => number };
+
+type Ctx = { db: Db; rng: () => number; now: () => number };
+
+const withDefaults = (d: LiveDeps = {}): Ctx => ({ db: d.db ?? getDb(), rng: d.rng ?? Math.random, now: d.now ?? Date.now });
+
+export class LiveActionError extends Error {
+  constructor(message: string, public readonly status = 409) {
+    super(message);
+  }
+}
+
+function stateOf(sessionId: string, db: Db): { bundle: SessionBundle; state: LiveState } {
+  const bundle = loadBundle(sessionId, db);
+  if (!bundle) throw new LiveActionError("Session not found", 404);
+  return { bundle, state: replay(bundle.events) };
+}
+
+/** Hands past 45 s go down and the timer reaches zero, whenever we next look. */
+function housekeeping(sessionId: string, state: LiveState, ctx: Ctx): NewEvent[] {
+  if (state.ended) return [];
+  const now = ctx.now();
+  const out: NewEvent[] = expiredHands(state, now).map((q) => ({
+    type: "hand_lowered" as const,
+    at: Math.min(now, q.raisedAt + TUNING.HAND_EXPIRY_MS),
+    payload: { questionId: q.id, reason: "expired" as const },
+  }));
+  if (timerIsDue(state, now)) out.push({ type: "timer_zero", at: state.timerEndsAt, payload: {} });
+  if (out.length) appendEvents(sessionId, out, ctx.db);
+  return out;
+}
+
+/**
+ * Handle one Teacher action. Returns every event after `afterSeq` (including
+ * those other concurrent requests appended), so the client stays in sync.
+ */
+export async function handleAction(sessionId: string, action: LiveAction, afterSeq: number, deps?: LiveDeps): Promise<SessionEvent[]> {
+  const ctx = withDefaults(deps);
+  let { bundle, state } = stateOf(sessionId, ctx.db);
+  if (housekeeping(sessionId, state, ctx).length) ({ bundle, state } = stateOf(sessionId, ctx.db));
+
+  const error = validateAction(state, action);
+  if (error) {
+    if (action.type === "expire" || action.type === "tick") return loadEvents(sessionId, afterSeq, ctx.db);
+    throw new LiveActionError(error);
+  }
+  const now = ctx.now();
+
+  switch (action.type) {
+    case "teach":
+      appendEvents(sessionId, [{ type: "teacher_utterance", at: now, payload: { text: action.text.trim(), input: action.input, role: "teaching" } }], ctx.db);
+      await runReview(sessionId, ctx);
+      break;
+
+    case "answer":
+      appendEvents(
+        sessionId,
+        [{ type: "teacher_utterance", at: now, payload: { text: action.text.trim(), input: action.input, role: "answer", questionId: action.questionId } }],
+        ctx.db,
+      );
+      await Promise.all([runJudge(sessionId, action.questionId, ctx), runReview(sessionId, ctx)]);
+      break;
+
+    case "call_on": {
+      const q = state.questions[action.questionId];
+      appendEvents(
+        sessionId,
+        [
+          { type: "called_on", at: now, payload: { questionId: q.id, via: action.via } },
+          { type: "student_spoke", at: now, payload: { questionId: q.id, text: q.text } },
+        ],
+        ctx.db,
+      );
+      break;
+    }
+
+    case "expire":
+      // Already handled by housekeeping if due; a client that's early is ignored.
+      break;
+
+    case "concept":
+      appendEvents(
+        sessionId,
+        [{ type: "concept_changed", at: now, payload: { index: action.index, conceptId: state.conceptIds[action.index] } }],
+        ctx.db,
+      );
+      break;
+
+    case "tick":
+      break;
+
+    case "end":
+      appendEvents(sessionId, [{ type: "session_ended", at: now, payload: {} }], ctx.db);
+      onSessionEnded(sessionId, ctx.db);
+      break;
+  }
+
+  void bundle;
+  return loadEvents(sessionId, afterSeq, ctx.db);
+}
+
+/* ───────────── Excerpts ───────────── */
+
+const chunkCache = new Map<string, { at: number; chunks: ExcerptCandidate[] }>();
+
+function sessionChunks(bundle: SessionBundle, db: Db): ExcerptCandidate[] {
+  const cached = chunkCache.get(bundle.session.id);
+  if (cached && Date.now() - cached.at < 5 * 60_000) return cached.chunks;
+  const conceptIds = bundle.concepts.map((c) => c.conceptId);
+  const sources = conceptIds.length
+    ? db.select().from(conceptSources).where(inArray(conceptSources.conceptId, conceptIds)).all()
+    : [];
+  const chunkIds = [...new Set(sources.map((s) => s.chunkId))];
+  const rows = chunkIds.length
+    ? db.select({ id: materialChunks.id, text: materialChunks.text }).from(materialChunks).where(inArray(materialChunks.id, chunkIds)).all()
+    : db.select({ id: materialChunks.id, text: materialChunks.text }).from(materialChunks).where(eq(materialChunks.classroomId, bundle.session.classroomId)).all();
+  const chunks = rows.map((r) => ({
+    id: r.id,
+    text: r.text,
+    conceptIds: [...new Set(sources.filter((s) => s.chunkId === r.id).map((s) => s.conceptId))],
+  }));
+  chunkCache.set(bundle.session.id, { at: Date.now(), chunks });
+  return chunks;
+}
+
+function excerptsFor(bundle: SessionBundle, state: LiveState, recentText: string, focus: string[], db: Db) {
+  return pickExcerpts(sessionChunks(bundle, db), {
+    focusConceptIds: focus,
+    recentText,
+    budgetChars: TUNING.EXCERPT_BUDGET_CHARS,
+    conceptTitles: Object.fromEntries(bundle.concepts.map((c) => [c.conceptId, c.snapshot.title])),
+  });
+}
+
+function transcriptWindow(bundle: SessionBundle, state: LiveState, beforeSeq: number): string {
+  const names = new Map(bundle.students.map((s) => [s.studentId, s.snapshot.name]));
+  const lines = state.transcript
+    .filter((t) => t.seq < beforeSeq)
+    .map((t) =>
+      t.speaker === "teacher"
+        ? `Teacher${t.role === "answer" ? " (answering)" : ""}: ${t.text}`
+        : `${names.get(t.speaker.studentId) ?? "Student"} (asks) [${t.questionId}]: ${t.text}`,
+    );
+  let out = "";
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (out.length + lines[i].length > TUNING.TRANSCRIPT_WINDOW_CHARS) break;
+    out = lines[i] + "\n" + out;
+  }
+  return out.trim();
+}
+
+/* ───────────── A4 · Class review ───────────── */
+
+function runReview(sessionId: string, ctx: Ctx): Promise<void> {
+  return serialize(`review:${sessionId}`, async () => {
+    const { bundle, state } = stateOf(sessionId, ctx.db);
+    if (state.ended || state.timerZero || timerIsDue(state, ctx.now())) return;
+    const pending = unreviewedUtterances(state);
+    if (!pending.length) return;
+    const coversUpToSeq = pending[pending.length - 1].seq;
+    const newText = pending.map((p) => p.text).join("\n");
+    const classroom = getClassroom(bundle.session.classroomId, ctx.db);
+    const current = state.mode === "guided" ? bundle.concepts[state.conceptIndex] : undefined;
+    const naturalBreak = isNaturalBreak(state);
+
+    const handState = (studentId: string): "idle" | "raised" | "called_on" => {
+      const q = openQuestionFor(state, studentId);
+      if (!q) return "idle";
+      return q.status === "raised" ? "raised" : "called_on";
+    };
+
+    const started = ctx.now();
+    let output: { issues: { kind: "wrong" | "unclear" | "skipped"; teacherStatement: string; chunkId?: string }[]; candidates: import("@/lib/session/types").ReviewCandidate[] } = { issues: [], candidates: [] };
+    let model = "";
+    let errorKind: string | undefined;
+    try {
+      const res = await runJob({
+        job: "classReview",
+        tier: "fast",
+        schema: ClassReviewSchema,
+        instructions: CLASS_REVIEW_INSTRUCTIONS,
+        prompt: classReviewPrompt({
+          classroomName: classroom?.name ?? "Class",
+          mode: state.mode,
+          currentConcept: current
+            ? { id: current.conceptId, title: current.snapshot.title, subtopics: current.snapshot.subtopics.map((s) => s.title) }
+            : undefined,
+          concepts: bundle.concepts.map((c) => ({ id: c.conceptId, title: c.snapshot.title })),
+          students: bundle.students.map((s) => ({
+            id: s.studentId,
+            name: s.snapshot.name,
+            persona: s.snapshot.persona,
+            knowledgeLevel: s.snapshot.knowledgeLevel,
+            digest: s.snapshot.digest,
+            handState: handState(s.studentId),
+          })),
+          excerpts: excerptsFor(bundle, state, newText, current ? [current.conceptId] : [], ctx.db),
+          recentTranscript: transcriptWindow(bundle, state, pending[0].seq),
+          newTeacherText: newText,
+          pendingFollowUps: eligibleFollowUps(state, pending[0].seq).map((f) => ({
+            questionId: f.parentQuestionId,
+            studentId: f.studentId,
+            original: state.questions[f.parentQuestionId]?.text ?? "",
+            stillConfusedAbout: f.stillConfusedAbout,
+          })),
+          naturalBreak,
+        }),
+        timeoutMs: TUNING.REVIEW_TIMEOUT_MS,
+        temperature: 0.7,
+      });
+      output = res.output;
+      model = res.model;
+    } catch (error) {
+      errorKind = error instanceof Error ? error.message : "error";
+      console.error("[classReview]", error);
+    }
+
+    // Re-read: hands may have changed while the model was thinking.
+    const fresh = stateOf(sessionId, ctx.db).state;
+    const sessionConceptIds = new Set(bundle.concepts.map((c) => c.conceptId));
+    const busy = new Set(
+      bundle.students.map((s) => s.studentId).filter((id) => openQuestionFor(fresh, id) != null),
+    );
+    const pendingIds = new Set(fresh.pendingFollowUps.map((f) => f.studentId));
+    const eligibleIds = new Set(eligibleFollowUps(fresh, pending[0].seq).map((f) => f.studentId));
+    const chosen =
+      fresh.ended || fresh.timerZero || timerIsDue(fresh, ctx.now())
+        ? []
+        : chooseHands(output.candidates, {
+            timerZero: fresh.timerZero,
+            studentIds: bundle.students.map((s) => s.studentId),
+            busyStudentIds: busy,
+            followUpStudentIds: isNaturalBreak(fresh) ? eligibleIds : new Set(),
+            pendingFollowUpStudentIds: pendingIds,
+            raisedCount: raisedQuestions(fresh).length,
+            rng: ctx.rng,
+          });
+
+    const now = ctx.now();
+    const raised: NewEvent[] = chosen.map((c) => {
+      const parent = c.trigger === "follow_up" ? fresh.pendingFollowUps.find((f) => f.studentId === c.studentId)?.parentQuestionId : undefined;
+      return {
+        type: "hand_raised" as const,
+        at: now,
+        payload: {
+          questionId: createId(),
+          studentId: c.studentId,
+          trigger: c.trigger,
+          isHint: c.isHint,
+          text: c.question.trim(),
+          conceptId: c.conceptId && sessionConceptIds.has(c.conceptId) ? c.conceptId : current?.conceptId,
+          parentQuestionId: parent,
+        },
+      };
+    });
+
+    appendEvents(
+      sessionId,
+      [
+        {
+          type: "review_completed",
+          at: now,
+          payload: {
+            reviewId: createId(),
+            coversUpToSeq,
+            latencyMs: now - started,
+            model,
+            naturalBreak,
+            issues: output.issues,
+            candidates: output.candidates,
+            raisedQuestionIds: raised.map((r) => (r.payload as { questionId: string }).questionId),
+            ...(errorKind ? { error: errorKind } : {}),
+          },
+        },
+        ...raised,
+      ],
+      ctx.db,
+    );
+  });
+}
+
+/* ───────────── A5 · Judge answer ───────────── */
+
+async function runJudge(sessionId: string, questionId: string, ctx: Ctx): Promise<void> {
+  const { bundle, state } = stateOf(sessionId, ctx.db);
+  const q = state.questions[questionId];
+  if (!q || q.answer == null) return;
+  const student = bundle.students.find((s) => s.studentId === q.studentId);
+  if (!student) return;
+
+  const started = ctx.now();
+  let result = { resolved: true, confidence: 0, stillConfusedAbout: undefined as string | undefined, answerContradictsMaterial: false };
+  let error: string | undefined;
+  try {
+    const focus = q.conceptId ? [q.conceptId] : [];
+    const { output } = await runJob({
+      job: "judgeAnswer",
+      tier: "fast",
+      schema: JudgeAnswerSchema,
+      instructions: JUDGE_INSTRUCTIONS,
+      prompt: judgePrompt({
+        student: { name: student.snapshot.name, persona: student.snapshot.persona, knowledgeLevel: student.snapshot.knowledgeLevel, digest: student.snapshot.digest },
+        question: { text: q.text, isHint: q.isHint },
+        answer: q.answer,
+        excerpts: excerptsFor(bundle, state, `${q.text}\n${q.answer}`, focus, ctx.db).slice(0, 6),
+      }),
+      timeoutMs: TUNING.JUDGE_TIMEOUT_MS,
+      temperature: 0.2,
+    });
+    result = { ...output, stillConfusedAbout: output.stillConfusedAbout };
+  } catch (e) {
+    // Never freeze the class: treat as resolved with zero confidence and log.
+    error = e instanceof Error ? e.message : "error";
+    console.error("[judgeAnswer]", e);
+  }
+
+  const fresh = stateOf(sessionId, ctx.db).state;
+  const now = ctx.now();
+  const events: NewEvent[] = [
+    {
+      type: "answer_judged",
+      at: now,
+      payload: {
+        questionId,
+        resolved: result.resolved,
+        confidence: result.confidence,
+        stillConfusedAbout: result.resolved ? undefined : result.stillConfusedAbout || "the answer",
+        contradictsMaterial: result.answerContradictsMaterial,
+        latencyMs: now - started,
+        ...(error ? { error } : {}),
+      },
+    },
+  ];
+  if (!result.resolved && !fresh.timerZero && !fresh.ended) {
+    events.push({
+      type: "follow_up_queued",
+      at: now,
+      payload: { questionId, studentId: q.studentId, stillConfusedAbout: result.stillConfusedAbout || "the answer" },
+    });
+  }
+  appendEvents(sessionId, events, ctx.db);
+}

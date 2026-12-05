@@ -1,0 +1,15 @@
+import { Sidebar } from "@/components/shell/sidebar";
+import { listClassrooms } from "@/lib/server/classrooms";
+
+// Every page under the app shell reads the local database; always render fresh.
+export const dynamic = "force-dynamic";
+
+export default function AppLayout({ children }: LayoutProps<"/">) {
+  const classrooms = listClassrooms().map(({ id, name, color }) => ({ id, name, color }));
+  return (
+    <div className="flex min-h-screen">
+      <Sidebar classrooms={classrooms} />
+      <main className="min-w-0 flex-1">{children}</main>
+    </div>
+  );
+}
