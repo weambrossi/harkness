@@ -8,7 +8,7 @@ import { config } from "dotenv";
 
 config({ path: ".env.local", quiet: true });
 
-const SECRET_VARS = ["OPENROUTER_API_KEY", "ELEVENLABS_API_KEY"];
+const SECRET_VARS = ["OPENROUTER_API_KEY", "ELEVENLABS_API_KEY", "CLASS_PASSCODE", "SESSION_SECRET"];
 const staticDir = path.join(process.cwd(), ".next", "static");
 
 if (!fs.existsSync(staticDir)) {

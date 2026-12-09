@@ -1,14 +1,14 @@
 import { Sidebar } from "@/components/shell/sidebar";
-import { listClassrooms } from "@/lib/server/classrooms";
+import { requireLearner } from "@/lib/server/learner";
 
-// Every page under the app shell reads the local database; always render fresh.
+// Every page reads the database; always render fresh.
 export const dynamic = "force-dynamic";
 
-export default function AppLayout({ children }: LayoutProps<"/">) {
-  const classrooms = listClassrooms().map(({ id, name, color }) => ({ id, name, color }));
+export default async function AppLayout({ children }: LayoutProps<"/">) {
+  const learner = await requireLearner();
   return (
     <div className="flex min-h-screen">
-      <Sidebar classrooms={classrooms} />
+      <Sidebar name={learner.name} />
       <main className="min-w-0 flex-1">{children}</main>
     </div>
   );

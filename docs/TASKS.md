@@ -537,7 +537,7 @@ Avatar state follows the question: Raised → *Hand raised*; CalledOn → *Idle*
 | Only Students with a raised hand can be called on | SPEC §4 |
 | After a call-on, the Teacher's next message (or speech segment) is the answer | SPEC §3 ("stays until you start answering") |
 | An unresolved answer queues a follow-up for that Student, asked at the next natural break from a different angle | SPEC §4 |
-| One Student has at most one open question | Implementation rule; caps beyond that pending Q2 |
+| One Student has at most one open question | Implementation rule; further caps come from class energy (SPEC §3) |
 | Guided mode shows the current concept; advancing calls `advanceConcept()` | SPEC §3; trigger pending Q1 |
 
 ### Saved events
@@ -852,7 +852,7 @@ Format: each task lists **What & why**, **Files**, **Data**, **AI calls**, **UI*
 - **AI calls:** none (emits `effects: { type: "runReview" | "runJudge" | "persist" | ... }`).
 - **UI:** none.
 - **Acceptance:** all rules in the state-machine table are covered by passing tests; reducer replaying the saved event list reproduces the same state.
-- **Tests (heaviest unit suite in the project):** hand raised at t=0 and not called → lowered at 45 s exactly, not at 44.9 s; at timer zero a `reviewReturned` with candidates raises nothing; existing hands after timer zero behave per Q5 (one test, flagged); calling on a non-raised Student is ignored; message after call-on is tagged `answer`; unresolved judgement queues one follow-up; Student never has two open questions; replay determinism.
+- **Tests (heaviest unit suite in the project):** hand raised at t=0 and not called → lowered at 45 s exactly, not at 44.9 s; at timer zero a `reviewReturned` with candidates raises nothing; existing hands and queued follow-ups stay in play after timer zero (SPEC §3); calling on a non-raised Student is ignored; message after call-on is tagged `answer`; unresolved judgement queues one follow-up; Student never has two open questions; replay determinism.
 - **Depends on:** T0.1
 
 #### T4.3 · Persist session events and rehydrate on reload
@@ -897,7 +897,7 @@ Format: each task lists **What & why**, **Files**, **Data**, **AI calls**, **UI*
 - **Depends on:** T3.7, T4.3
 
 #### T4.7 · Apply the hand-raise policy and show hands
-- **What & why:** Pure policy that turns A4 candidates into actual raised hands: random draw weighted by `urge` and trigger (more likely for wrong/unclear/skipped/pause), skip Students who already have an open question, no hands at timer zero, cap per review (Q2); then raise them in the UI with the 45 s expiry (SPEC §4 "Hands go up at random moments, more often when…").
+- **What & why:** Pure policy that turns A4 candidates into actual raised hands: random draw weighted by `urge` and trigger (more likely for wrong/unclear/skipped/pause), skip Students who already have an open question, no new hands at timer zero (queued follow-ups still allowed), caps per review and per student from class energy (SPEC §3); then raise them in the UI with the 45 s expiry (SPEC §4 "Hands go up at random moments, more often when…").
 - **Files:** `lib/session/handRaisePolicy.ts` (pure, seeded RNG injected), wiring in `use-live-session.ts`.
 - **Data:** writes `hand_raised`, `hand_lowered` (expiry).
 - **AI calls:** none (consumes A4).
@@ -1411,28 +1411,28 @@ Things the docs don't settle. Each one names the task that's waiting on it and t
 
 **Live session**
 
-1. **Guided mode: how does the session move to the next concept?** Teacher clicks next, Teacher says so, or Harkness detects the topic is done (A4 already returns `topicEnded`)? *(T4.5; interim: manual next/previous in the top bar)*
-2. **How often should hands go up?** Baseline chance at a plain pause, max hands up at once, max questions per Student per session. *(T4.7; interim: knobs in `tuning.ts`, tuned in T4.13)*
+1. ~~**Guided mode: how does the session move to the next concept?** Teacher clicks next, Teacher says so, or Harkness detects the topic is done (A4 already returns `topicEnded`)? *(T4.5; interim: manual next/previous in the top bar)*~~ **Decided:** SPEC §3 "Moving between concepts".
+2. ~~**How often should hands go up?** Baseline chance at a plain pause, max hands up at once, max questions per Student per session. *(T4.7; interim: knobs in `tuning.ts`, tuned in T4.13)*~~ **Decided:** SPEC §3 "Class energy".
 3. **Does the 45-second hand timer keep running while the Teacher is answering another Student?** *(T4.2; interim: yes, it keeps running)*
 4. **What exactly is a "natural break" for follow-ups?** And is there a limit on follow-ups per original question? *(T4.10; interim: next review after the answer with no other hand up; one follow-up per question)*
-5. **After timer zero, can hands already up still be called on, and are queued follow-ups still asked?** "No new hands" suggests follow-ups are dropped. *(T4.2, T4.10; interim: existing hands stay callable until they expire; follow-ups dropped and left unresolved)*
+5. ~~**After timer zero, can hands already up still be called on, and are queued follow-ups still asked?** "No new hands" suggests follow-ups are dropped. *(T4.2, T4.10; interim: existing hands stay callable until they expire; follow-ups dropped and left unresolved)*~~ **Decided:** SPEC §3 "Timer and ending".
 6. **How long a silence counts as a pause in speech** (and is it the same when answering a Student)? *(T6.2; interim: decided by spike R2)*
 7. **How is the suggested concept count per timer worked out?** *(T4.1; interim: a per-minute constant in `suggestConceptCount.ts`)*
-8. **Can the Teacher dismiss a called-on question without answering it** (e.g. "let's come back to that")? *(T4.8; interim: no; the next message is the answer)*
-9. **What happens to a session that's abandoned** (tab closed mid-session)? Resume, auto-end and score, or discard? *(T4.3; interim: reopening resumes it if not ended)*
+8. ~~**Can the Teacher dismiss a called-on question without answering it** (e.g. "let's come back to that")? *(T4.8; interim: no; the next message is the answer)*~~ **Decided:** SPEC §4 "Parking a question".
+9. ~~**What happens to a session that's abandoned** (tab closed mid-session)? Resume, auto-end and score, or discard? *(T4.3; interim: reopening resumes it if not ended)*~~ **Decided:** SPEC §3 "Leaving a session".
 10. **Hands-free: should ending (and starting) a session work by voice?** *(T6.7)*
 
 **Scoring and progress**
 
-11. **Score display scale:** 0–100, percentage, letter grade? Same scale for per-question scores? *(T5.3; interim: stored 0–100, shown as a number)*
+11. ~~**Score display scale:** 0–100, percentage, letter grade? Same scale for per-question scores? *(T5.3; interim: stored 0–100, shown as a number)*~~ **Decided:** SPEC §5 "Score scale".
 12. **Clarity "for a student at that knowledge level":** with mixed levels at the table, which level is the bar? *(T5.1; interim: each question judged at its asker's level; overall clarity at the class's median level)*
-13. **Do ignored (expired) hands count against "Resolving confusion"?** And what is the metric when no questions were asked? *(T5.1)*
-14. **Concept strength across sessions:** latest session, average, or weighted toward recent sessions? What thresholds map to strong/okay/weak? *(T8.1)*
+13. ~~**Do ignored (expired) hands count against "Resolving confusion"?** And what is the metric when no questions were asked? *(T5.1)*~~ **Decided:** SPEC §5 Resolving confusion.
+14. ~~**Concept strength across sessions:** latest session, average, or weighted toward recent sessions? What thresholds map to strong/okay/weak? *(T8.1)*~~ **Decided:** SPEC §5 "Classroom progress".
 
 **Concepts and students**
 
-15. **Preset roster:** the ~6 presets' names, personas, knowledge levels, Blob shapes, Blob colours (the classroom palette is off-limits for Students), and ElevenLabs voice IDs. *(T3.1, T3.2)*
-16. **Default class:** which presets (and how many) are seated for "start a class in one click"? *(T3.4)*
+15. ~~**Preset roster:** the ~6 presets' names, personas, knowledge levels, Blob shapes, Blob colours (the classroom palette is off-limits for Students), and ElevenLabs voice IDs. *(T3.1, T3.2)*~~ **Decided:** SPEC §2 presets.
+16. ~~**Default class:** which presets (and how many) are seated for "start a class in one click"? *(T3.4)*~~ **Decided:** SPEC §2 default class.
 17. **If the Teacher deleted an AI concept, should a later upload that covers it bring it back?** *(T2.3; interim: no, deleted stays deleted)*
 18. **What counts as "classroom changed" for regenerating briefs?** New material? Concept list edits? *(T3.7; interim: Student settings, concept list, and material set all count)*
 19. **Saved students vs classroom copies:** when the Teacher edits a saved Student, should classrooms that already use it update? *(T3.5; interim: no, classrooms hold copies)*

@@ -1,54 +1,46 @@
 import Link from "next/link";
-import { Home, Plus, Settings, Users } from "lucide-react";
+import { BookOpen, History, ListChecks, LogOut } from "lucide-react";
 import { NavLink } from "./nav-link";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { colorHex, type ClassroomColor } from "@/lib/palette";
-
-export type SidebarClassroom = { id: string; name: string; color: ClassroomColor };
+import { signOutAction } from "@/app/actions/learner";
+import { COURSE } from "@/lib/course/syllabus";
 
 const icon = { size: 16, strokeWidth: 1.5 } as const;
 
-/** Notion-style left sidebar (docs/DESIGN.md "App shell"). */
-export function Sidebar({ classrooms }: { classrooms: SidebarClassroom[] }) {
+/** Left sidebar: one course, so it's just the student's pages. */
+export function Sidebar({ name }: { name: string }) {
   return (
     <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-line bg-panel">
       <div className="px-4 pb-4 pt-5">
         <Link href="/" className="font-serif text-[28px] italic leading-none text-ink">
           Harkness
         </Link>
+        <p className="mt-1 text-small text-ink-muted">
+          {COURSE.code} · {COURSE.title}
+        </p>
       </div>
 
       <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2">
         <NavLink href="/" exact>
-          <Home {...icon} /> Home
+          <ListChecks {...icon} /> My 8 items
         </NavLink>
-
-        <div className="px-2 pb-1 pt-5 text-label text-ink-muted">Classrooms</div>
-        {classrooms.map((c) => (
-          <NavLink key={c.id} href={`/classrooms/${c.id}`}>
-            <span
-              aria-hidden
-              className="h-3.5 w-1.5 shrink-0 rounded-[2px]"
-              style={{ background: colorHex(c.color) }}
-            />
-            <span className="truncate">{c.name}</span>
-          </NavLink>
-        ))}
-        <NavLink href="/classrooms/new">
-          <Plus {...icon} /> New classroom
+        <NavLink href="/practice">
+          <History {...icon} /> Practice exams
         </NavLink>
-
-        <div className="mt-5 flex flex-col gap-0.5">
-          <NavLink href="/students">
-            <Users {...icon} /> Saved students
-          </NavLink>
-          <NavLink href="/settings">
-            <Settings {...icon} /> Settings
-          </NavLink>
-        </div>
+        <NavLink href="/readings">
+          <BookOpen {...icon} /> Readings
+        </NavLink>
       </nav>
 
-      <div className="border-t border-line p-3">
+      <div className="flex flex-col gap-2 border-t border-line p-3">
+        <div className="flex items-center justify-between gap-2 px-1">
+          <span className="truncate text-small text-ink-muted">{name}</span>
+          <form action={signOutAction}>
+            <button type="submit" className="flex items-center gap-1 rounded-md px-1.5 py-1 text-small text-ink-muted hover:bg-panel-hover hover:text-ink" title="Sign out on this device">
+              <LogOut size={14} strokeWidth={1.5} /> Sign out
+            </button>
+          </form>
+        </div>
         <ThemeToggle />
       </div>
     </aside>

@@ -1,54 +1,29 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { ItemsEditor } from "@/components/items/items-editor";
+import { PageContainer } from "@/components/shell/page-container";
 import { PageTitle } from "@/components/stationery/page-title";
-import { StickyNote } from "@/components/stationery/sticky-note";
-import { EmptyState, PageContainer } from "@/components/shell/page-container";
 import { buttonVariants } from "@/components/ui/button";
-import { listClassrooms } from "@/lib/server/classrooms";
-import { colorHex } from "@/lib/palette";
+import { EXAM, ITEM_COUNT } from "@/lib/course/syllabus";
+import { requireLearner } from "@/lib/server/learner";
 
-export default function HomePage() {
-  const classrooms = listClassrooms();
-
+export default async function HomePage() {
+  const learner = await requireLearner();
   return (
     <PageContainer>
-      <div className="mb-10 flex items-center justify-between">
-        <PageTitle>Your classrooms</PageTitle>
-        {classrooms.length > 0 && (
-          <Link href="/classrooms/new" className={buttonVariants({ variant: "primary" })}>
-            <Plus size={16} strokeWidth={1.5} /> New classroom
+      <div className="mb-3 flex items-start justify-between gap-6">
+        <PageTitle>My {ITEM_COUNT} items</PageTitle>
+        {learner.items.length > 0 && (
+          <Link href="/practice" className={buttonVariants({ variant: "primary" })}>
+            Practise <ArrowRight size={16} strokeWidth={1.5} />
           </Link>
         )}
       </div>
-
-      {classrooms.length === 0 ? (
-        <EmptyState
-          title="Nothing to teach yet"
-          action={
-            <Link href="/classrooms/new" className={buttonVariants({ variant: "primary", size: "lg" })}>
-              <Plus size={16} strokeWidth={1.5} /> New classroom
-            </Link>
-          }
-        >
-          Make a classroom for a subject, add your material, then teach it to a table of AI students.
-        </EmptyState>
-      ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-6">
-          {classrooms.map((c) => (
-            <li key={c.id}>
-              <StickyNote
-                as={Link}
-                href={`/classrooms/${c.id}`}
-                seed={c.id}
-                color={colorHex(c.color)}
-                className="flex aspect-[4/3] flex-col justify-end"
-              >
-                <span className="text-h2 text-sticky-ink">{c.name}</span>
-              </StickyNote>
-            </li>
-          ))}
-        </ul>
-      )}
+      <p className="mb-8 max-w-2xl text-body text-ink-muted">
+        For the oral final, prepare {ITEM_COUNT} items from the semester. Pick them here, then practise talking them through. For each one, expect questions like:{" "}
+        <em>{EXAM.itemQuestions[0]}</em> and <em>{EXAM.itemQuestions[3]}</em>
+      </p>
+      <ItemsEditor initial={learner.items} />
     </PageContainer>
   );
 }

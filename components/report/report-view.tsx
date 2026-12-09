@@ -1,199 +1,126 @@
 import Link from "next/link";
-import { AlertTriangle, BookOpen, CircleHelp } from "lucide-react";
-import { Avatar } from "@/components/avatars/avatar";
-import { Highlighter } from "@/components/stationery/highlighter";
+import type { Exam, Turn } from "@/db/schema";
+import { QUESTION_TYPE_LABELS, type ExamReport, type Rating } from "@/lib/exam/report";
 import { Panel } from "@/components/shell/page-container";
-import { METRIC_LABELS, WEIGHTS, type Metric } from "@/lib/scoring/metrics";
-import type { AvatarSpec } from "@/lib/students/types";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-type SourceLink = { href: string | null; label: string } | null;
-
-export type ReportData = {
-  mode: "guided" | "open";
-  timerMinutes: number;
-  startedAt: string;
-  overall: number;
-  metrics: Record<Metric, number | null>;
-  clarityNotes: string;
-  concepts: string[];
-  questions: {
-    id: string;
-    student: { name: string; avatar: AvatarSpec };
-    text: string;
-    answer: string | null;
-    status: string;
-    isFollowUp: boolean;
-    isHint: boolean;
-    score: number | null;
-    feedback: string | null;
-  }[];
-  gaps: { text: string; concept: string; subtopic: string | null; source: SourceLink }[];
-  mistakes: { statement: string; whyWrong: string; atMs: number | null; source: SourceLink }[];
+const RATING: Record<Rating, { label: string; className: string }> = {
+  strong: { label: "Strong", className: "bg-[#9FE8C8] text-sticky-ink" },
+  okay: { label: "Okay", className: "bg-[#FFE45C] text-sticky-ink" },
+  weak: { label: "Needs work", className: "bg-[#FF9F8A] text-sticky-ink" },
+  not_reached: { label: "Not reached", className: "border border-line text-ink-muted" },
 };
 
-function Source({ source }: { source: SourceLink }) {
-  if (!source) return null;
-  if (!source.href) return <span className="text-small text-ink-faint">{source.label}</span>;
+function RatingTag({ rating }: { rating: Rating }) {
+  const r = RATING[rating];
+  return <span className={cn("shrink-0 rounded-sm px-1.5 py-0.5 text-small font-medium", r.className)}>{r.label}</span>;
+}
+
+/** Feedback after a practice exam: per item, with passages to reread and questions to think about (no model answers). */
+export function ReportView({ exam, turns, report }: { exam: Exam; turns: Turn[]; report: ExamReport }) {
+  const byId = new Map(report.items.map((i) => [i.itemId, i]));
   return (
-    <Link href={source.href} className="hl hl-swipe text-small font-medium text-ink">
-      {source.label}
-    </Link>
+    <div className="flex flex-col gap-10">
+      <section>
+        <p className="max-w-2xl text-body">{report.summary}</p>
+        {report.nextTime.length > 0 && (
+          <div className="mt-6">
+            <h2 className="mb-2 text-h3">Before the real exam</h2>
+            <ul className="flex list-disc flex-col gap-1 pl-5 text-body">
+              {report.nextTime.map((t, i) => (
+                <li key={i}>{t}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="text-h3">Your items</h2>
+        {exam.items.map((item, n) => {
+          const fb = byId.get(item.id);
+          return (
+            <Panel key={item.id} className="p-5">
+              <div className="mb-3 flex items-start gap-3">
+                <span className="text-body text-ink-muted">{n + 1}.</span>
+                <h3 className="flex-1 text-body font-medium">{item.title}</h3>
+                <RatingTag rating={fb?.rating ?? "not_reached"} />
+              </div>
+              {fb && fb.rating !== "not_reached" ? (
+                <div className="flex flex-col gap-4 pl-6">
+                  <List title="What worked" items={fb.strengths} />
+                  <List title="Where it got thin" items={fb.gaps} />
+                  {fb.reread.length > 0 && (
+                    <div>
+                      <p className="mb-1 text-label text-ink-muted">Go back to</p>
+                      <ul className="flex flex-col gap-1 text-body">
+                        {fb.reread.map((r, i) => (
+                          <li key={i}>
+                            <span className="font-medium">{r.passage}</span>: {r.why}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <List title="Think about" items={fb.questionsToThinkAbout} />
+                </div>
+              ) : (
+                <div className="pl-6">
+                  <List title="Think about" items={fb?.questionsToThinkAbout ?? []} />
+                </div>
+              )}
+            </Panel>
+          );
+        })}
+      </section>
+
+      {report.questionTypes.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-h3">By kind of question</h2>
+          <ul className="divide-y divide-line rounded-lg border border-line bg-panel">
+            {report.questionTypes.map((q) => (
+              <li key={q.type} className="flex items-start gap-3 px-4 py-3">
+                <span className="w-40 shrink-0 text-body font-medium">{QUESTION_TYPE_LABELS[q.type]}</span>
+                <span className="flex-1 text-body text-ink-muted">{q.note}</span>
+                <RatingTag rating={q.rating} />
+              </li>
+            ))}
+          </ul>
+          {report.general && <p className="mt-4 text-body">{report.general}</p>}
+        </section>
+      )}
+
+      <details className="rounded-lg border border-line bg-panel">
+        <summary className="cursor-pointer px-4 py-3 text-body font-medium">Transcript</summary>
+        <div className="flex flex-col gap-3 border-t border-line px-4 py-4">
+          {turns.map((t) => (
+            <p key={t.id} className="text-body">
+              <span className="font-medium">{t.role === "examiner" ? "Examiner" : "You"}:</span> <span className={t.role === "examiner" ? "text-ink-muted" : ""}>{t.text}</span>
+            </p>
+          ))}
+        </div>
+      </details>
+
+      <div>
+        <Link href="/practice" className={buttonVariants({ variant: "primary" })}>
+          Practise again
+        </Link>
+      </div>
+    </div>
   );
 }
 
-function clock(ms: number) {
-  const s = Math.floor(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
-
-const QUESTION_STATUS: Record<string, string> = {
-  resolved: "Resolved",
-  unresolved: "Still confused",
-  answered: "Answered",
-  called_on: "Not answered",
-  expired: "Hand went down",
-  raised: "Not called on",
-};
-
-/** The session report (SPEC §5 "Session report"). */
-export function ReportView({ data }: { data: ReportData }) {
-  const asked = data.questions.filter((q) => q.status !== "expired" && q.status !== "raised");
-  const ignored = data.questions.filter((q) => q.status === "expired" || q.status === "raised");
-  const date = new Date(data.startedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-
+function List({ title, items }: { title: string; items: string[] }) {
+  if (!items.length) return null;
   return (
-    <div className="flex flex-col gap-10">
-      <section className="flex flex-col items-start gap-2">
-        <p className="text-label text-ink-muted">
-          {data.mode === "guided" ? "Guided" : "Open"} · {data.timerMinutes} min · {date}
-        </p>
-        <div className="flex items-end gap-4">
-          <p className="font-serif text-[96px] italic leading-none">
-            <Highlighter>{data.overall}</Highlighter>
-          </p>
-          <p className="pb-3 text-body text-ink-muted">out of 100</p>
-        </div>
-        {data.mode === "guided" && data.concepts.length > 0 && (
-          <p className="text-small text-ink-muted">Concepts: {data.concepts.join(" · ")}</p>
-        )}
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="text-label text-ink-muted">Breakdown</h2>
-        <Panel className="divide-y divide-line">
-          {(Object.keys(WEIGHTS) as Metric[]).map((m) => {
-            const v = data.metrics[m];
-            return (
-              <div key={m} className="flex items-center gap-4 px-4 py-3">
-                <div className="w-52 shrink-0">
-                  <p className="font-medium">
-                    {METRIC_LABELS[m].label} <span className="text-small font-normal text-ink-faint">{Math.round(WEIGHTS[m] * 100)}%</span>
-                  </p>
-                  <p className="text-small text-ink-muted">{METRIC_LABELS[m].blurb}</p>
-                </div>
-                <div className="h-2 flex-1 overflow-hidden rounded-full bg-panel-hover" aria-hidden>
-                  <div className="h-full rounded-full bg-ink" style={{ width: `${v ?? 0}%` }} />
-                </div>
-                <span className="w-12 text-right text-h3 tabular-nums">{v ?? "—"}</span>
-              </div>
-            );
-          })}
-        </Panel>
-        {data.metrics.resolving == null && (
-          <p className="text-small text-ink-muted">No hands went up this session, so resolving confusion isn&apos;t scored.</p>
-        )}
-        {data.clarityNotes && <p className="text-small text-ink-muted">Clarity: {data.clarityNotes}</p>}
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="flex items-center gap-2 text-label text-ink-muted">
-          <AlertTriangle size={14} strokeWidth={1.5} /> Mistakes
-        </h2>
-        {data.mistakes.length === 0 ? (
-          <p className="text-body text-ink-muted">Nothing you said contradicted the material.</p>
-        ) : (
-          <Panel className="divide-y divide-line">
-            {data.mistakes.map((m, i) => (
-              <div key={i} className="flex flex-col gap-1 px-4 py-3">
-                <p className="text-body">
-                  “{m.statement}”{m.atMs != null && <span className="ml-2 text-small tabular-nums text-ink-faint">{clock(m.atMs)}</span>}
-                </p>
-                <p className="text-small text-ink-muted">{m.whyWrong}</p>
-                <Source source={m.source} />
-              </div>
-            ))}
-          </Panel>
-        )}
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="flex items-center gap-2 text-label text-ink-muted">
-          <BookOpen size={14} strokeWidth={1.5} /> Gaps
-        </h2>
-        {data.gaps.length === 0 ? (
-          <p className="text-body text-ink-muted">You covered everything in scope.</p>
-        ) : (
-          <Panel className="divide-y divide-line">
-            {data.gaps.map((g, i) => (
-              <div key={i} className="flex flex-col gap-1 px-4 py-3">
-                <p className="text-body">{g.text}</p>
-                <p className="text-small text-ink-muted">
-                  {g.concept}
-                  {g.subtopic && ` › ${g.subtopic}`}
-                </p>
-                <Source source={g.source} />
-              </div>
-            ))}
-          </Panel>
-        )}
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="flex items-center gap-2 text-label text-ink-muted">
-          <CircleHelp size={14} strokeWidth={1.5} /> Questions ({asked.length})
-        </h2>
-        {asked.length === 0 ? (
-          <p className="text-body text-ink-muted">You weren&apos;t asked anything this session.</p>
-        ) : (
-          <Panel className="divide-y divide-line">
-            {asked.map((q) => (
-              <div key={q.id} className="flex gap-4 px-4 py-4">
-                <Avatar avatar={q.student.avatar} name={q.student.name} size={40} showBadge={false} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-small text-ink-muted">
-                    <span className="font-medium text-ink">{q.student.name}</span>
-                    {q.isFollowUp && " · follow-up"}
-                    {q.isHint && " · hinted at a mistake"}
-                  </p>
-                  <p className="text-body italic">“{q.text}”</p>
-                  <p className="mt-2 text-body">
-                    <span className="text-small text-ink-muted">You: </span>
-                    {q.answer ?? <span className="text-ink-muted">No answer</span>}
-                  </p>
-                  {q.feedback && <p className="mt-1 text-small text-ink-muted">Could be clearer: {q.feedback}</p>}
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="text-h3 tabular-nums">{q.score ?? "—"}</p>
-                  <p
-                    className={cn(
-                      "text-small",
-                      q.status === "unresolved" || q.status === "called_on" ? "text-danger" : "text-ink-muted",
-                    )}
-                  >
-                    {QUESTION_STATUS[q.status] ?? q.status}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </Panel>
-        )}
-        {ignored.length > 0 && (
-          <p className="text-small text-ink-muted">
-            {ignored.length} hand{ignored.length === 1 ? "" : "s"} went down without being called on.
-          </p>
-        )}
-      </section>
+    <div>
+      <p className="mb-1 text-label text-ink-muted">{title}</p>
+      <ul className="flex list-disc flex-col gap-1 pl-5 text-body">
+        {items.map((t, i) => (
+          <li key={i}>{t}</li>
+        ))}
+      </ul>
     </div>
   );
 }

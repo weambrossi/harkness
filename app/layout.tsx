@@ -17,8 +17,8 @@ const instrumentSerif = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
-  title: "Harkness",
-  description: "Learn material by teaching it.",
+  title: "Harkness · FYSM 168",
+  description: "Practise the FYSM 168 oral final with an examiner who has read the course.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

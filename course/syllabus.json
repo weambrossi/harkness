@@ -1,0 +1,153 @@
+{
+  "course": {
+    "code": "FYSM 168",
+    "title": "The Great Conversations",
+    "term": "Fall 2026",
+    "instructor": "Adam Kissel",
+    "exam": {
+      "itemCount": 8,
+      "itemQuestions": [
+        "Why is this item valuable? What question(s) does it ask and work to answer?",
+        "Why should somebody care about these questions and answers? What's at stake?",
+        "What are the main points?",
+        "What is a good argument against what this author is saying? What's the opposite view?",
+        "How has this author/text helped you develop your own questions and answers? How did you change your mind, reinforce your views, complexify your thinking?"
+      ],
+      "generalQuestions": [
+        "What is the knowledge most worth having? Why?",
+        "What is a good way to make life choices? What is a bad way? Why?",
+        "What is a good way to have a flourishing society? What is a bad way? Why?",
+        "What characterizes a good organization/society? What are its rules/roles/principles?"
+      ]
+    }
+  },
+  "_sources": "Builder spec. file = path under the course folder; '@/' = course-data/sources in this repo; 'wootton' = the Wootton reader. pages = 0-based PDF page indices, inclusive. printed = Wootton printed page numbers (PDF index = printed + 13). Readings with no sources are on the syllabus but not in the folder: the examiner uses general knowledge for them.",
+  "readings": [
+    { "id": "meno", "date": "2026-09-09", "author": "Plato", "title": "Meno", "topic": "Virtue", "source": "Handout (Jowett translation)",
+      "sources": [{ "file": "@/meno.txt", "kind": "gutenberg" }] },
+
+    { "id": "plato-republic-laws-gt", "date": "2026-09-14", "author": "Plato", "title": "Republic and Laws (Great Tradition selections)", "topic": "Education", "source": "Great Tradition 4–28", "sources": [] },
+    { "id": "plato-cave", "date": "2026-09-14", "author": "Plato", "title": "Republic, Book VII (the cave)", "topic": "The knower and the rest", "source": "Sourcebook item 1",
+      "sources": [{ "file": "sourcebook/Zip archive/01 Items 1-16 Sourcebook 168 Kissel 1.pdf", "pages": [0, 3] }] },
+    { "id": "aristotle-friendship", "date": "2026-09-14", "author": "Aristotle", "title": "Nicomachean Ethics, Books VIII–IX", "topic": "Friendship", "source": "Sourcebook item 2",
+      "sources": [{ "file": "sourcebook/Zip archive/01 Items 1-16 Sourcebook 168 Kissel 1.pdf", "pages": [4, 15] }] },
+    { "id": "seneca-gt", "date": "2026-09-14", "author": "Seneca", "title": "Great Tradition selection", "topic": "Private life", "source": "GT 95–105", "sources": [] },
+
+    { "id": "stoics", "date": "2026-09-16", "author": "Seneca, Epictetus, Marcus Aurelius", "title": "The Stoics", "topic": "Life is short; use it, don't sweat it", "source": "Sourcebook item 3",
+      "sources": [{ "file": "sourcebook/Zip archive/01 Items 1-16 Sourcebook 168 Kissel 1.pdf", "pages": [16, 38] }] },
+    { "id": "cicero-gt", "date": "2026-09-16", "author": "Cicero", "title": "On the orator (Great Tradition selection)", "topic": "Oratory and the orator", "source": "GT 67–85", "sources": [] },
+    { "id": "quintilian-gt", "date": "2026-09-16", "author": "Quintilian", "title": "Institutes XII", "topic": "Oratory and the orator", "source": "GT 120–127", "sources": [] },
+
+    { "id": "plutarch-cicero", "date": "2026-09-21", "author": "Plutarch", "title": "Life of Cicero", "topic": "Biography", "source": "Sourcebook item 4",
+      "sources": [{ "file": "sourcebook/Zip archive/01 Items 1-16 Sourcebook 168 Kissel 1.pdf", "pages": [39, 50] }] },
+    { "id": "augustine", "date": "2026-09-21", "author": "Augustine", "title": "Confessions", "topic": "Autobiography", "source": "Sourcebook item 5 (and GT 214–227)",
+      "sources": [{ "file": "sourcebook/Zip archive/01 Items 1-16 Sourcebook 168 Kissel 1.pdf", "pages": [51, 55] }] },
+    { "id": "genesis", "date": "2026-09-21", "author": "Bible", "title": "Genesis", "topic": "Divinity", "source": "Bible (KJV)",
+      "sources": [{ "file": "@/kjv.txt", "kind": "kjv", "books": ["The First Book of Moses: Called Genesis"] }] },
+    { "id": "luke-acts", "date": "2026-09-21", "author": "Bible", "title": "Luke–Acts", "topic": "Divinity", "source": "Bible (KJV)",
+      "sources": [{ "file": "@/kjv.txt", "kind": "kjv", "books": ["The Gospel According to Saint Luke", "The Acts of the Apostles"] }] },
+
+    { "id": "hugh-st-victor-gt", "date": "2026-09-23", "author": "Hugh of St. Victor", "title": "Didascalicon (Great Tradition selection)", "topic": "Learning & studying", "source": "GT 256–266", "sources": [] },
+    { "id": "john-salisbury-gt", "date": "2026-09-23", "author": "John of Salisbury", "title": "Great Tradition selection", "topic": "Know thyself", "source": "GT 267–277", "sources": [] },
+    { "id": "aquinas-gt", "date": "2026-09-23", "author": "Aquinas", "title": "On the Teacher (Great Tradition selection)", "topic": "The teacher", "source": "GT 286–298", "sources": [] },
+
+    { "id": "homer-virgil", "date": "2026-09-28", "author": "Homer & Virgil", "title": "Iliad, Odyssey, Aeneid", "topic": "At the root of the tradition", "source": "Sourcebook item 6",
+      "sources": [{ "file": "sourcebook/Zip archive/01 Items 1-16 Sourcebook 168 Kissel 1.pdf", "pages": [56, 74] }] },
+    { "id": "dante", "date": "2026-09-28", "author": "Dante", "title": "Inferno", "topic": "Humanism in literature", "source": "Sourcebook item 7",
+      "sources": [{ "file": "sourcebook/Zip archive/01 Items 1-16 Sourcebook 168 Kissel 1.pdf", "pages": [75, 87] }] },
+    { "id": "petrarch", "date": "2026-09-28", "author": "Petrarch", "title": "Canzoniere", "topic": "Humanism in literature", "source": "Sourcebook item 8",
+      "sources": [{ "file": "sourcebook/Zip archive/01 Items 1-16 Sourcebook 168 Kissel 1.pdf", "pages": [88, 90] }] },
+    { "id": "boccaccio", "date": "2026-09-28", "author": "Boccaccio", "title": "Decameron", "topic": "Humanism in literature", "source": "Sourcebook item 9",
+      "sources": [{ "file": "sourcebook/Zip archive/01 Items 1-16 Sourcebook 168 Kissel 1.pdf", "pages": [91, 97] }] },
+    { "id": "chaucer", "date": "2026-09-28", "author": "Chaucer", "title": "The Knight's Tale, Canterbury Tales", "topic": "Humanism in literature", "source": "Sourcebook item 10",
+      "sources": [{ "file": "sourcebook/Zip archive/01 Items 1-16 Sourcebook 168 Kissel 1.pdf", "pages": [98, 105] }] },
+
+    { "id": "bruni-gt", "date": "2026-09-30", "author": "Leonardo Bruni", "title": "Great Tradition selection", "topic": "What to read", "source": "GT 332–341", "sources": [] },
+    { "id": "erasmus-gt", "date": "2026-09-30", "author": "Erasmus", "title": "Great Tradition selection", "topic": "What to read", "source": "GT 356–360", "sources": [] },
+    { "id": "vives-gt", "date": "2026-09-30", "author": "Juan Luis Vives", "title": "Great Tradition selection", "topic": "The learned person's life", "source": "GT 393–400", "sources": [] },
+    { "id": "melanchthon-gt", "date": "2026-09-30", "author": "Philip Melanchthon", "title": "Great Tradition selection", "topic": "What to read", "source": "GT 420–431", "sources": [] },
+
+    { "id": "shakespeare", "date": "2026-10-05", "author": "Shakespeare", "title": "Shakespeare day", "topic": "English literature", "source": "Notes on index card", "sources": [] },
+    { "id": "cervantes", "date": "2026-10-07", "author": "Cervantes", "title": "Don Quixote", "topic": "Get real", "source": "Sourcebook item 11",
+      "sources": [{ "file": "sourcebook/Zip archive/01 Items 1-16 Sourcebook 168 Kissel 1.pdf", "pages": [106, 115] }] },
+    { "id": "milton", "date": "2026-10-07", "author": "Milton", "title": "Paradise Lost", "topic": "Ways of God to man", "source": "Sourcebook item 12",
+      "sources": [{ "file": "sourcebook/Zip archive/01 Items 1-16 Sourcebook 168 Kissel 1.pdf", "pages": [116, 130] }] },
+    { "id": "bunyan", "date": "2026-10-07", "author": "Bunyan", "title": "Pilgrim's Progress", "topic": "Stay on track", "source": "Sourcebook item 13",
+      "sources": [{ "file": "sourcebook/Zip archive/01 Items 1-16 Sourcebook 168 Kissel 1.pdf", "pages": [131, 137] }] },
+
+    { "id": "aristotle-ethics-x", "date": "2026-10-14", "author": "Aristotle", "title": "Nicomachean Ethics, Book X", "topic": "Choice of life", "source": "Sourcebook item 14",
+      "sources": [{ "file": "sourcebook/Zip archive/01 Items 1-16 Sourcebook 168 Kissel 1.pdf", "pages": [138, 141] }] },
+    { "id": "comenius", "date": "2026-10-14", "author": "Comenius", "title": "Labyrinth of the World and Paradise of the Heart", "topic": "Choice of life", "source": "Sourcebook item 15",
+      "sources": [{ "file": "sourcebook/Zip archive/01 Items 1-16 Sourcebook 168 Kissel 1.pdf", "pages": [142, 151] }] },
+    { "id": "ovid-goethe", "date": "2026-10-14", "author": "Ovid & Goethe", "title": "Metamorphoses; Faust", "topic": "Man vs. God; dare to know", "source": "Sourcebook item 16",
+      "sources": [{ "file": "sourcebook/Zip archive/01 Items 1-16 Sourcebook 168 Kissel 1.pdf", "pages": [152, 167] }] },
+
+    { "id": "newman-gt", "date": "2026-10-19", "author": "Newman", "title": "The Idea of a University (Great Tradition selection)", "topic": "Knowledge for its own sake", "source": "GT 520–533", "sources": [] },
+    { "id": "hutchins", "date": "2026-10-19", "author": "Robert M. Hutchins", "title": "The Great Conversation, chs. 1, 2, 4, 8", "topic": "Liberal education", "source": "Online (cooperative-individualism.org)",
+      "sources": [{ "file": "@/hutchins-1.htm", "kind": "html" }, { "file": "@/hutchins-2.pdf", "ocr": true }, { "file": "@/hutchins-4.pdf", "ocr": true }, { "file": "@/hutchins-8.pdf", "ocr": true }] },
+    { "id": "hirsch", "date": "2026-10-19", "author": "E.D. Hirsch", "title": "Cultural Literacy", "topic": "What does an educated person know?", "source": "Sourcebook item 17",
+      "sources": [{ "file": "sourcebook/Zip archive/02 item 17. Hirsch pt 1 1.pdf", "ocr": true }, { "file": "sourcebook/Zip archive/03 item 17. Hirsch pt 2 of 3 1.pdf", "ocr": true }, { "file": "sourcebook/Zip archive/04 item 17. Hirsch pt 3 1.pdf", "ocr": true }] },
+
+    { "id": "plato-apology-crito", "date": "2026-10-28", "author": "Plato", "title": "Apology and Crito", "topic": "Organization; legitimate government", "source": "Sourcebook item 18",
+      "sources": [{ "file": "sourcebook/Zip archive/05 items 18-23 1.pdf", "pages": [0, 9] }] },
+    { "id": "aristotle-politics", "date": "2026-10-28", "author": "Aristotle", "title": "Politics", "topic": "Why people organize together", "source": "Sourcebook item 19",
+      "sources": [{ "file": "sourcebook/Zip archive/05 items 18-23 1.pdf", "pages": [10, 13] }] },
+    { "id": "exodus", "date": "2026-10-28", "author": "Bible", "title": "Exodus", "topic": "Organization", "source": "Bible (KJV)",
+      "sources": [{ "file": "@/kjv.txt", "kind": "kjv", "books": ["The Second Book of Moses: Called Exodus"] }] },
+
+    { "id": "machiavelli", "date": "2026-11-02", "author": "Machiavelli", "title": "The Prince and Discourses (selections)", "topic": "Political realism", "source": "Wootton 15–18, 23–25, 35–38, 53–63, 78–81",
+      "sources": [{ "file": "wootton", "printed": [[15, 18], [23, 25], [35, 38], [53, 63], [78, 81]] }] },
+    { "id": "hobbes", "date": "2026-11-02", "author": "Hobbes", "title": "Leviathan (selections)", "topic": "The state of nature and the sovereign", "source": "Wootton 143–48, 158–65, 169–71, 173–75, 188–93",
+      "sources": [{ "file": "wootton", "printed": [[143, 148], [158, 165], [169, 171], [173, 175], [188, 193]] }] },
+    { "id": "locke", "date": "2026-11-04", "author": "Locke", "title": "Second Treatise of Government (selections)", "topic": "Natural rights and consent", "source": "Wootton (syllabus: 287–99, 322–25, 330–33, 345–48 in the newer edition)",
+      "sources": [{ "file": "wootton", "printed": [[310, 322], [345, 348], [353, 356], [368, 371]] }] },
+    { "id": "montesquieu", "date": "2026-11-04", "author": "Montesquieu", "title": "The Spirit of the Laws (selection)", "topic": "Separation of powers", "source": "Wootton 535–42 (not in the folder's edition)", "sources": [] },
+
+    { "id": "hume-johnson-smith", "date": "2026-11-09", "author": "Hume, Samuel Johnson, Adam Smith", "title": "Enquiry; essay on diversity of opinion; Wealth of Nations", "topic": "Reason, opinion, and markets", "source": "Sourcebook item 20",
+      "sources": [{ "file": "sourcebook/Zip archive/05 items 18-23 1.pdf", "pages": [14, 22] }] },
+    { "id": "rousseau", "date": "2026-11-09", "author": "Rousseau", "title": "Discourse on Inequality; Social Contract (selections)", "topic": "Nature, society, and the general will", "source": "Wootton",
+      "sources": [{ "file": "Monday Readings/1 Rousseau - Discourse on Inequality, Preface + Part One (Wootton pp 410-431).pdf" }, { "file": "Monday Readings/2 Rousseau - Social Contract Book I + Book II ch 1-4 (Wootton pp 464-479).pdf" }] },
+    { "id": "smith-tms", "date": "2026-11-09", "author": "Adam Smith", "title": "The Theory of Moral Sentiments", "topic": "Sympathy and the impartial spectator", "source": "Wootton",
+      "sources": [{ "file": "Monday Readings/3 Smith - Theory of Moral Sentiments (Wootton pp 535-550).pdf" }] },
+
+    { "id": "burke", "date": "2026-11-11", "author": "Burke", "title": "Reflections on the Revolution in France", "topic": "Tradition and reform", "source": "Wootton",
+      "sources": [{ "file": "Wednesday Nov 11 Readings/1 Burke - Reflections on the Revolution in France (Wootton pp 551-572).pdf" }] },
+    { "id": "declaration", "date": "2026-11-11", "author": "Jefferson et al.", "title": "Declaration of Independence", "topic": "Founding principles", "source": "Copy",
+      "sources": [{ "file": "Wednesday Nov 11 Readings/2 Declaration of Independence.pdf" }] },
+
+    { "id": "constitution", "date": "2026-11-16", "author": "Framers", "title": "U.S. Constitution", "topic": "Founding structure", "source": "Copy",
+      "sources": [{ "file": "Monday Nov 16 Readings/1 U.S. Constitution.pdf" }] },
+    { "id": "federalist", "date": "2026-11-16", "author": "Madison", "title": "Federalist No. 10 and No. 51", "topic": "Faction and checks and balances", "source": "Wootton 546–49, 555–57",
+      "sources": [{ "file": "Monday Nov 16 Readings/2 Federalist No. 10 and No. 51 (Madison).pdf" }] },
+    { "id": "franklin", "date": "2026-11-16", "author": "Benjamin Franklin", "title": "Autobiography", "topic": "How a person develops virtue", "source": "Sourcebook item 21",
+      "sources": [{ "file": "sourcebook/Zip archive/05 items 18-23 1.pdf", "pages": [23, 30] }] },
+    { "id": "tocqueville", "date": "2026-11-18", "author": "Tocqueville", "title": "Democracy in America", "topic": "What is America?", "source": "Sourcebook item 22",
+      "sources": [{ "file": "sourcebook/Zip archive/05 items 18-23 1.pdf", "pages": [31, 64] }] },
+
+    { "id": "kant", "date": "2026-11-23", "author": "Kant", "title": "Groundwork of the Metaphysics of Morals", "topic": "What is moral?", "source": "Sourcebook item 23",
+      "sources": [{ "file": "sourcebook/Zip archive/05 items 18-23 1.pdf", "pages": [65, 69] }] },
+    { "id": "mill", "date": "2026-11-23", "author": "J.S. Mill", "title": "On Liberty (opening chapters)", "topic": "Liberty and its limits", "source": "Wootton (syllabus 592–620 in the newer edition)",
+      "sources": [{ "file": "wootton", "printed": [[605, 633]] }] },
+    { "id": "nietzsche", "date": "2026-11-23", "author": "Nietzsche", "title": "On the Genealogy of Morals (opening)", "topic": "Where morality comes from", "source": "Wootton (syllabus 865–77 in the newer edition)",
+      "sources": [{ "file": "wootton", "printed": [[902, 914]] }] },
+
+    { "id": "weber", "date": "2026-11-30", "author": "Max Weber", "title": "The Three Types of Legitimate Rule", "topic": "Formal organizations", "source": "Sourcebook item 24 (Etzioni 6–15)",
+      "sources": [{ "file": "sourcebook/Zip archive/06 item 24a - Weber 1.pdf", "ocr": true }] },
+    { "id": "parsons", "date": "2026-11-30", "author": "Talcott Parsons", "title": "Suggestions for a Sociological Approach to the Theory of Organizations", "topic": "Formal organizations", "source": "Sourcebook item 24 (Etzioni 32–47)",
+      "sources": [{ "file": "sourcebook/Zip archive/07 item 24b - Parsons 1.pdf", "ocr": true }] },
+    { "id": "merton", "date": "2026-11-30", "author": "Robert K. Merton", "title": "Bureaucratic Structure and Personality", "topic": "Formal organizations", "source": "Sourcebook item 24 (Etzioni 47–59)",
+      "sources": [{ "file": "sourcebook/Zip archive/08 item 24c - Merton 1.pdf", "ocr": true }] },
+    { "id": "mises", "date": "2026-11-30", "author": "Ludwig von Mises", "title": "Bureaucracy", "topic": "Bureaucratic vs. profit management", "source": "Sourcebook item 25",
+      "sources": [{ "file": "sourcebook/Zip archive/09 item 25 - Mises 1.pdf", "ocr": true }] },
+    { "id": "hayek", "date": "2026-11-30", "author": "Friedrich Hayek", "title": "The Road to Serfdom", "topic": "Which path should a nation take?", "source": "Sourcebook item 26",
+      "sources": [{ "file": "sourcebook/Zip archive/10 items 26-27 the end 1.pdf", "pages": [0, 16] }] },
+
+    { "id": "marx", "date": "2026-12-02", "author": "Marx", "title": "On the Jewish Question", "topic": "Political vs. human emancipation", "source": "Wootton 766–72",
+      "sources": [{ "file": "Wednesday Dec 2 Readings/1 Marx - On the Jewish Question (Wootton pp 766-772).pdf" }] },
+    { "id": "bastiat", "date": "2026-12-02", "author": "Frédéric Bastiat", "title": "The Law", "topic": "Legal plunder", "source": "Sourcebook item 27",
+      "sources": [{ "file": "sourcebook/Zip archive/10 items 26-27 the end 1.pdf", "pages": [17, 38] }] },
+    { "id": "davidovich", "date": "2026-12-02", "author": "Davidovich", "title": "Short book provided in class", "topic": "", "source": "Short book provided", "sources": [] },
+
+    { "id": "rhetoric", "date": "2026-12-07", "author": "Various", "title": "Videos of orators; crash course on rhetoric", "topic": "Oratory", "source": "In class", "sources": [] }
+  ]
+}

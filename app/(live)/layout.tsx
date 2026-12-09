@@ -1,4 +1,4 @@
-// The live classroom hides the sidebar for focus (DESIGN "Classroom screen").
+// The live exam hides the sidebar for focus.
 export const dynamic = "force-dynamic";
 
 export default function LiveLayout({ children }: { children: React.ReactNode }) {

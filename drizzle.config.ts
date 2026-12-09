@@ -4,5 +4,5 @@ export default defineConfig({
   dialect: "sqlite",
   schema: "./db/schema.ts",
   out: "./db/migrations",
-  dbCredentials: { url: "./data/harkness.db" },
+  dbCredentials: { url: "./data/fysm.db" },
 });

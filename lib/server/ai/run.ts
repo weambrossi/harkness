@@ -3,21 +3,12 @@ import { generateText, Output, type LanguageModel, type ModelMessage } from "ai"
 import type { z } from "zod";
 import fs from "node:fs";
 import path from "node:path";
-import { aiMockEnabled } from "@/lib/server/env";
+import { aiMockEnabled, dataDir } from "@/lib/server/env";
 import { openRouterModel } from "./client";
 import { modelFor, type Tier } from "./models";
 import { mockFor } from "./mocks";
 
-export type AiJobName =
-  | "ping"
-  | "extractConcepts"
-  | "mergeConcepts"
-  | "writeStudentBrief"
-  | "classReview"
-  | "judgeAnswer"
-  | "scoreSession"
-  | "transcribeImage"
-  | "evalGrade";
+export type AiJobName = "ping" | "examinerTurn" | "examReport";
 
 export type RunJobOptions<S extends z.ZodType> = {
   job: AiJobName;
@@ -53,10 +44,9 @@ export class AiJobError extends Error {
   }
 }
 
-const LOG_PATH = path.join(process.cwd(), "data", "ai-calls.jsonl");
-
 function logCall(entry: Record<string, unknown>) {
   if (process.env.VITEST) return;
+  const LOG_PATH = path.resolve(/*turbopackIgnore: true*/ process.cwd(), dataDir(), "ai-calls.jsonl");
   try {
     fs.mkdirSync(path.dirname(LOG_PATH), { recursive: true });
     fs.appendFileSync(LOG_PATH, JSON.stringify({ at: new Date().toISOString(), ...entry }) + "\n");
