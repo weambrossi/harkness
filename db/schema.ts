@@ -32,6 +32,10 @@ export const learners = sqliteTable("learners", {
     .$onUpdateFn(() => new Date()),
 });
 
+/** coach = practice with feedback after each answer; exam = a straight mock exam, no hints. */
+export const EXAM_MODES = ["coach", "exam"] as const;
+export type ExamMode = (typeof EXAM_MODES)[number];
+
 export const EXAM_STATUSES = ["live", "ended", "reporting", "reported", "report_failed"] as const;
 export type ExamStatus = (typeof EXAM_STATUSES)[number];
 
@@ -44,6 +48,7 @@ export const exams = sqliteTable(
       .notNull()
       .references(() => learners.id, { onDelete: "cascade" }),
     status: text("status", { enum: EXAM_STATUSES }).notNull().default("live"),
+    mode: text("mode", { enum: EXAM_MODES }).notNull().default("coach"),
     minutes: integer("minutes").notNull(),
     /** Snapshot of the items practised, so later edits to the list don't change old reports. */
     items: text("items", { mode: "json" }).$type<ExamItem[]>().notNull(),
@@ -76,6 +81,8 @@ export const turns = sqliteTable(
     text: text("text").notNull(),
     /** Examiner's private note on the answer before this question (for the report). */
     note: text("note"),
+    /** Coach mode: feedback to the student on their answer before this question. */
+    coaching: text("coaching"),
     at: ts("at").notNull(),
   },
   (t) => [uniqueIndex("turns_exam_seq").on(t.examId, t.seq)],

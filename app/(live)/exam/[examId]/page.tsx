@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { ExamRoom } from "@/components/exam/exam-room";
-import { examinerVoiceId } from "@/lib/server/env";
+import { aiMockEnabled, examinerVoiceId } from "@/lib/server/env";
 import { loadExam } from "@/lib/server/exams";
 import { requireLearner } from "@/lib/server/learner";
 
@@ -17,8 +17,10 @@ export default async function ExamPage({ params }: PageProps<"/exam/[examId]">) 
       items={exam.items}
       minutes={exam.minutes}
       startedAt={exam.startedAt.getTime()}
-      initialTurns={turns.map((t) => ({ id: t.id, role: t.role, itemId: t.itemId, text: t.text, kind: t.kind }))}
+      initialTurns={turns.map((t) => ({ id: t.id, role: t.role, itemId: t.itemId, text: t.text, kind: t.kind, coaching: t.coaching }))}
+      mode={exam.mode}
       voiceAvailable={examinerVoiceId() != null}
+      mock={aiMockEnabled()}
     />
   );
 }

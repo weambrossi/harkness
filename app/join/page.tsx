@@ -11,7 +11,7 @@ export default async function JoinPage() {
   return (
     <div className="flex min-h-screen items-center justify-center px-6">
       <div className="w-full max-w-sm">
-        <p className="font-serif text-[44px] italic leading-none text-ink">Harkness</p>
+        <p className="font-serif text-[44px] leading-none text-ink">Harkness</p>
         <p className="mt-2 text-body text-ink-muted">
           Practise the {COURSE.code} oral final: bring your 8 items and talk them through with an examiner who has read the course.
         </p>

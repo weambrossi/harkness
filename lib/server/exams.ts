@@ -1,11 +1,11 @@
 import "server-only";
 import { and, asc, count, desc, eq, gte } from "drizzle-orm";
-import { exams, turns, type Exam, type Learner, type Turn } from "@/db/schema";
+import { EXAM_MODES, exams, turns, type Exam, type ExamMode, type Learner, type Turn } from "@/db/schema";
 import type { Passage } from "@/lib/course/retrieve";
 import { EXAM_LENGTHS, type ExamItem } from "@/lib/exam/items";
 import { ExamReportSchema } from "@/lib/exam/report";
 import { runJob } from "@/lib/server/ai/run";
-import { EXAMINER_INSTRUCTIONS, ExaminerTurnSchema, examinerPrompt, type ExaminerTurn } from "@/lib/server/ai/prompts/examiner";
+import { ExaminerTurnSchema, examinerInstructions, examinerPrompt, type ExaminerTurn } from "@/lib/server/ai/prompts/examiner";
 import { REPORT_INSTRUCTIONS, reportPrompt } from "@/lib/server/ai/prompts/report";
 import { passagesFor } from "@/lib/server/course/corpus";
 import { getDb } from "@/lib/server/db";
@@ -110,7 +110,7 @@ async function examinerTurn(exam: Exam, list: Turn[], now: Date): Promise<Examin
     job: "examinerTurn",
     tier: "strong",
     schema: ExaminerTurnSchema,
-    instructions: EXAMINER_INSTRUCTIONS,
+    instructions: examinerInstructions(exam.mode),
     prompt: examinerPrompt({
       items: exam.items,
       discussedItemIds: discussed,
@@ -139,7 +139,8 @@ async function addExaminerTurn(exam: Exam, list: Turn[]): Promise<Turn> {
   const now = new Date();
   const out = await examinerTurn(exam, list, now);
   const itemId = out.itemId === "general" ? null : out.itemId;
-  const turn = appendTurn(exam.id, list.length, { role: "examiner", itemId, kind: out.kind, text: out.say.trim(), note: out.note.trim() || null, at: now });
+  const coaching = exam.mode === "coach" && list.length > 0 ? out.coaching.trim() || null : null;
+  const turn = appendTurn(exam.id, list.length, { role: "examiner", itemId, kind: out.kind, text: out.say.trim(), note: out.note.trim() || null, coaching, at: now });
   getDb()
     .update(exams)
     .set({ currentItemId: itemId ?? exam.currentItemId, model: out.model })
@@ -150,15 +151,17 @@ async function addExaminerTurn(exam: Exam, list: Turn[]): Promise<Turn> {
 
 /* ───────────── Lifecycle ───────────── */
 
-export async function startExam(learner: Learner, opts: { itemIds: string[]; minutes: number }): Promise<string> {
+export async function startExam(learner: Learner, opts: { itemIds: string[]; minutes: number; mode?: ExamMode }): Promise<string> {
   const items = opts.itemIds.map((id) => learner.items.find((i) => i.id === id)).filter((i): i is ExamItem => !!i);
   if (!items.length) throw new ExamError("invalid", "Pick at least one of your items to practise.");
   if (!(EXAM_LENGTHS as readonly number[]).includes(opts.minutes)) throw new ExamError("invalid", "Pick an exam length.");
+  const mode = opts.mode ?? "coach";
+  if (!EXAM_MODES.includes(mode)) throw new ExamError("invalid", "Pick a practice mode.");
   checkStartLimits(learner.id);
 
   const exam = getDb()
     .insert(exams)
-    .values({ learnerId: learner.id, minutes: opts.minutes, items, currentItemId: items[0].id, startedAt: new Date() })
+    .values({ learnerId: learner.id, mode, minutes: opts.minutes, items, currentItemId: items[0].id, startedAt: new Date() })
     .returning()
     .get();
   try {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Mic, MicOff, Send, Volume2, VolumeX } from "lucide-react";
+import { Lightbulb, Mic, MicOff, Send, Volume2, VolumeX } from "lucide-react";
 import { endExamAction } from "@/app/actions/exams";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { useExaminerVoice } from "./use-examiner-voice";
 import { useSpeech } from "./use-speech";
 
-export type RoomTurn = { id: string; role: "examiner" | "student"; itemId: string | null; text: string; kind: string | null };
+export type RoomTurn = { id: string; role: "examiner" | "student"; itemId: string | null; text: string; kind: string | null; coaching?: string | null };
 
 function formatClock(ms: number) {
   const total = Math.max(0, Math.ceil(ms / 1000));
@@ -31,6 +31,8 @@ export function ExamRoom({
   startedAt,
   initialTurns,
   voiceAvailable,
+  mock = false,
+  mode = "coach",
 }: {
   examId: string;
   items: ExamItem[];
@@ -38,6 +40,9 @@ export function ExamRoom({
   startedAt: number;
   initialTurns: RoomTurn[];
   voiceAvailable: boolean;
+  /** AI_MOCK: the examiner's lines are canned placeholders, not the real model. */
+  mock?: boolean;
+  mode?: "coach" | "exam";
 }) {
   const [turns, setTurns] = useState(initialTurns);
   const [draft, setDraft] = useState("");
@@ -62,7 +67,7 @@ export function ExamRoom({
   useEffect(() => {
     if (!lastExaminer || spokenRef.current === lastExaminer.id) return;
     spokenRef.current = lastExaminer.id;
-     
+
     setTypingFrom({ id: lastExaminer.id, at: Date.now() });
     if (soundOn) void speak(lastExaminer.id);
   }, [lastExaminer, soundOn, speak]);
@@ -97,7 +102,10 @@ export function ExamRoom({
       if (!res.ok || !body.turns) {
         setError(body.error ?? "Something went wrong. Try sending again.");
         // The answer may have been saved even if the examiner failed; reload to stay in sync.
-        if (res.status === 502) setTurns((t) => (t.at(-1)?.role === "student" ? t : [...t, { id: `local-${Date.now()}`, role: "student", itemId: lastExaminer?.itemId ?? null, text, kind: null }]));
+        if (res.status === 502)
+          setTurns((t) =>
+            t.at(-1)?.role === "student" ? t : [...t, { id: `local-${Date.now()}`, role: "student", itemId: lastExaminer?.itemId ?? null, text, kind: null }],
+          );
         return;
       }
       setDraft("");
@@ -116,7 +124,9 @@ export function ExamRoom({
   return (
     <div className="flex h-full flex-col bg-paper">
       <header className="flex h-12 shrink-0 items-center gap-4 border-b border-line bg-panel px-4">
-        <span className="truncate font-medium">{COURSE.code} oral exam · practice</span>
+        <span className="truncate font-medium">
+          {COURSE.code} oral exam · {mode === "coach" ? "practice with coaching" : "mock exam"}
+        </span>
         <span className="flex-1 truncate text-center text-body">
           {currentItem ? (
             <>
@@ -152,13 +162,27 @@ export function ExamRoom({
         </div>
       </header>
 
+      {mock && (
+        <p className="shrink-0 border-b border-line bg-accent/30 px-4 py-1.5 text-center text-small text-ink">
+          Offline test mode: the examiner&apos;s lines are canned placeholders that ignore your answers. Add an OpenRouter key to talk to the real examiner.
+        </p>
+      )}
+
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-[720px] flex-col gap-5 px-6 py-8">
           {turns.map((t) => (
             <TurnView
               key={t.id}
               turn={t}
-              typing={typingFrom?.id === t.id ? { from: voice.turnId === t.id && voice.startedAt ? voice.startedAt : typingFrom.at, startTimes: voice.turnId === t.id ? voice.startTimes : undefined, waitForVoice: soundOn && voice.turnId === t.id && voice.active && !voice.startedAt && !voice.failed } : null}
+              typing={
+                typingFrom?.id === t.id
+                  ? {
+                      from: voice.turnId === t.id && voice.startedAt ? voice.startedAt : typingFrom.at,
+                      startTimes: voice.turnId === t.id ? voice.startTimes : undefined,
+                      waitForVoice: soundOn && voice.turnId === t.id && voice.active && !voice.startedAt && !voice.failed,
+                    }
+                  : null
+              }
               speaking={voice.turnId === t.id && voice.speaking}
               now={now}
             />
@@ -198,7 +222,9 @@ export function ExamRoom({
                     {speech.on ? "Mic on" : "Mic off"}
                   </Button>
                 )}
-                <span className="flex-1 text-small text-ink-faint">Answer in your own words. {remainingMs <= 0 ? "Time's up: finish your thought, then end." : ""}</span>
+                <span className="flex-1 text-small text-ink-faint">
+                  Answer in your own words. {remainingMs <= 0 ? "Time's up: finish your thought, then end." : ""}
+                </span>
                 <Button size="sm" variant="primary" onClick={send} disabled={waiting || !draft.trim()}>
                   <Send size={14} strokeWidth={1.5} /> Send <kbd className="text-[11px] opacity-60">⌘↵</kbd>
                 </Button>
@@ -232,20 +258,33 @@ function TurnView({
   speaking: boolean;
   now: number;
 }) {
+  const coaching =
+    turn.role === "examiner" && turn.coaching ? (
+      <div className="flex gap-3 rounded-lg border border-line bg-panel px-4 py-3">
+        <Lightbulb size={16} strokeWidth={1.5} className="mt-0.5 shrink-0 text-ink-muted" aria-hidden />
+        <div>
+          <p className="mb-0.5 text-small font-medium text-ink-muted">Coaching</p>
+          <p className="text-body">{turn.coaching}</p>
+        </div>
+      </div>
+    ) : null;
   if (turn.role === "student") {
     return <p className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-lg bg-panel-hover px-4 py-3 text-body">{turn.text}</p>;
   }
   let shown = turn.text.length;
   if (typing && !prefersReducedMotion()) shown = typing.waitForVoice ? 0 : visibleChars(turn.text, now - typing.from, { startTimes: typing.startTimes });
   return (
-    <div className="flex max-w-[90%] flex-col gap-1">
-      <p className="flex items-center gap-2 text-small font-medium text-ink-muted">
-        Examiner {speaking && <Volume2 size={12} strokeWidth={1.5} className="anim-pulse" aria-label="speaking" />}
-      </p>
-      <p className="text-h3 font-normal leading-snug text-ink">
-        {turn.text.slice(0, shown)}
-        <span className="text-transparent">{turn.text.slice(shown)}</span>
-      </p>
-    </div>
+    <>
+      {coaching}
+      <div className="flex max-w-[90%] flex-col gap-1">
+        <p className="flex items-center gap-2 text-small font-medium text-ink-muted">
+          Examiner {speaking && <Volume2 size={12} strokeWidth={1.5} className="anim-pulse" aria-label="speaking" />}
+        </p>
+        <p className="text-h3 font-normal leading-snug text-ink">
+          {turn.text.slice(0, shown)}
+          <span className="text-transparent">{turn.text.slice(shown)}</span>
+        </p>
+      </div>
+    </>
   );
 }

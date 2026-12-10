@@ -26,6 +26,7 @@ export async function startExamAction(_prev: StartState, form: FormData): Promis
     examId = await startExam(learner, {
       itemIds: form.getAll("itemIds").map(String),
       minutes: Number(form.get("minutes")),
+      mode: form.get("mode") === "exam" ? "exam" : "coach",
     });
   } catch (error) {
     return { error: friendly(error) };

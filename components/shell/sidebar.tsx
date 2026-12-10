@@ -12,7 +12,7 @@ export function Sidebar({ name }: { name: string }) {
   return (
     <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-line bg-panel">
       <div className="px-4 pb-4 pt-5">
-        <Link href="/" className="font-serif text-[28px] italic leading-none text-ink">
+        <Link href="/" className="font-serif text-[28px] leading-none text-ink">
           Harkness
         </Link>
         <p className="mt-1 text-small text-ink-muted">
