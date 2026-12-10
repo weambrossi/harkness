@@ -6,7 +6,7 @@ import { modelOverrides } from "@/lib/server/env";
  * has to be right; fast models do the live work. Override in .env.local.
  */
 export const DEFAULT_MODELS = {
-  strong: "anthropic/claude-opus-5.5",
+  strong: "deepseek/deepseek-v4.1-flash-1017",
   fast: "anthropic/claude-haiku-5.5",
   // Images and handwriting (M7). Sonnet 5.5 accepts images.
   vision: "anthropic/claude-sonnet-5.5",

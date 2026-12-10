@@ -22,7 +22,7 @@ export function StickyNote<T extends ElementType = "div">({
   const Component = (as ?? "div") as ElementType;
   return (
     <Component
-      className={cn("sticky block p-4", className)}
+      className={cn("sticky-note block p-4", className)}
       style={{ background: color, "--tilt": `${seededTilt(seed)}deg`, ...style }}
       {...rest}
     />

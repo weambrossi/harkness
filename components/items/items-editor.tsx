@@ -147,7 +147,7 @@ function ItemCard({
     <li className="flex gap-4 rounded-lg border border-line bg-panel p-4">
       <span
         aria-hidden
-        className="sticky flex h-9 w-9 shrink-0 items-center justify-center text-h3 text-sticky-ink"
+        className="sticky-note flex h-9 w-9 shrink-0 items-center justify-center text-h3 text-sticky-ink"
         style={
           {
             background: COLORS[index % COLORS.length],
@@ -275,7 +275,7 @@ function ReadingPicker({
 
   return (
     <div className="rounded-lg border border-line bg-panel">
-      <div className="[position:sticky] top-0 z-10 flex items-center gap-2 rounded-t-lg border-b border-line bg-panel p-3">
+      <div className="sticky top-0 z-10 flex items-center gap-2 rounded-t-lg border-b border-line bg-panel p-3">
         <Search size={16} strokeWidth={1.5} className="text-ink-muted" />
         <input
           value={q}

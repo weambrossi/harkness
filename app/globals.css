@@ -214,7 +214,7 @@ body {
 }
 
 /* Sticky notes: cut paper with a seeded tilt (--tilt set inline). */
-.sticky {
+.sticky-note {
   border-radius: 2px;
   color: var(--sticky-ink);
   transform: rotate(var(--tilt, 0deg));
@@ -225,8 +225,8 @@ body {
     transform 150ms ease-out,
     box-shadow 150ms ease-out;
 }
-.sticky:hover,
-.sticky:focus-visible {
+.sticky-note:hover,
+.sticky-note:focus-visible {
   transform: rotate(0deg) translateY(-2px);
   box-shadow:
     0 1px 0 rgb(0 0 0 / 0.06),
@@ -237,7 +237,7 @@ body {
   .hl-swipe::before {
     transition: none;
   }
-  .sticky {
+  .sticky-note {
     transition: none;
   }
   *,
