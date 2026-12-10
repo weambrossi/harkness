@@ -45,6 +45,10 @@ export const browserVoiceSupported = () => typeof window !== "undefined" && "spe
 export function useExaminerVoice(examId: string, hooks: { onStart?: () => void; onEnd?: () => void }) {
   const [voice, setVoice] = useState<VoiceState>(IDLE);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  // Loudness of the playing voice, for the avatar's jaw.
+  const ctxRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const levelBuf = useRef<Float32Array<ArrayBuffer> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const hooksRef = useRef(hooks);
   useEffect(() => {
@@ -63,6 +67,29 @@ export function useExaminerVoice(examId: string, hooks: { onStart?: () => void; 
     }
     audioRef.current = null;
     setVoice((v) => (v.active ? { ...v, active: false, speaking: false } : v));
+  }, []);
+
+  /**
+   * Route an audio element through an analyser so `level()` can read its
+   * loudness. Only when the audio context is running: a suspended one
+   * (no user gesture yet) would silence the element.
+   */
+  const tapLevel = useCallback(async (audio: HTMLAudioElement) => {
+    try {
+      const ctx = (ctxRef.current ??= new AudioContext());
+      if (ctx.state !== "running") await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 150))]);
+      if (ctx.state !== "running") return;
+      if (!analyserRef.current) {
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        analyser.connect(ctx.destination);
+        analyserRef.current = analyser;
+        levelBuf.current = new Float32Array(new ArrayBuffer(analyser.fftSize * 4));
+      }
+      ctx.createMediaElementSource(audio).connect(analyserRef.current);
+    } catch {
+      // No analyser: the avatar falls back to flapping while speaking.
+    }
   }, []);
 
   const speak = useCallback(
@@ -100,6 +127,7 @@ export function useExaminerVoice(examId: string, hooks: { onStart?: () => void; 
 
         const audio = new Audio();
         audioRef.current = audio;
+        await tapLevel(audio);
         audio.onplaying = () =>
           setVoice((v) => (v.turnId === turnId ? { ...v, speaking: true, startedAt: Date.now() - audio.currentTime * 1000 } : v));
         audio.onended = () => finish(false);
@@ -170,7 +198,7 @@ export function useExaminerVoice(examId: string, hooks: { onStart?: () => void; 
         if ((error as Error).name !== "AbortError") finish(true);
       }
     },
-    [examId, stop],
+    [examId, stop, tapLevel],
   );
 
   // Chrome loads its voice list lazily; ask early so the first turn gets a good one.
@@ -184,5 +212,16 @@ export function useExaminerVoice(examId: string, hooks: { onStart?: () => void; 
 
   useEffect(() => () => stop(), [stop]);
 
-  return { voice, speak, stop };
+  /** 0..1 loudness of the examiner's voice right now, or null if unknown. */
+  const level = useCallback((): number | null => {
+    const a = analyserRef.current;
+    const buf = levelBuf.current;
+    if (!a || !buf || !audioRef.current) return null;
+    a.getFloatTimeDomainData(buf);
+    let sum = 0;
+    for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+    return Math.min(1, Math.sqrt(sum / buf.length) * 5);
+  }, []);
+
+  return { voice, speak, stop, level };
 }

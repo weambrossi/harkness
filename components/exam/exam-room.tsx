@@ -11,14 +11,15 @@ import type { ExamItem } from "@/lib/exam/items";
 import { visibleChars } from "@/lib/speech/typewriter";
 import { cn } from "@/lib/utils";
 import { browserVoiceSupported, useExaminerVoice } from "./use-examiner-voice";
-import { useSpeech } from "./use-speech";
+import { ProfessorAvatar } from "./professor-avatar";
+import { useScribe } from "./use-scribe";
 
 export type RoomTurn = { id: string; role: "examiner" | "student"; itemId: string | null; text: string; kind: string | null; coaching?: string | null };
 
-/** In Talk mode, send the answer after this much silence. */
-const SILENCE_MS = 3_000;
+/** In Talk mode, send the answer this long after the last words were transcribed (≈3 s after you stop). */
+const SILENCE_MS = 2_000;
 /** …and start showing the "about to send" bar after this much. */
-const SILENCE_WARN_MS = 1_200;
+const SILENCE_WARN_MS = 500;
 
 function formatClock(ms: number) {
   const total = Math.max(0, Math.ceil(ms / 1000));
@@ -59,7 +60,9 @@ export function ExamRoom({
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [soundOn, setSoundOn] = useState(voiceAvailable);
-  const [talk, setTalk] = useState(false);
+  // Talking is the default; typing is the option. `live` = the conversation has been started with a click.
+  const [talk, setTalk] = useState(true);
+  const [live, setLive] = useState(false);
   const [hold, setHold] = useState(false);
   const [canSpeak, setCanSpeak] = useState(voiceAvailable);
   const [now, setNow] = useState(() => Date.now());
@@ -73,23 +76,39 @@ export function ExamRoom({
   }, [voiceAvailable]);
 
   // Dictation appends each spoken phrase to the draft.
-  const speech = useSpeech(useCallback((phrase: string) => setDraft((d) => (d ? `${d.trimEnd()} ${phrase}` : phrase)), []));
+  const speech = useScribe(useCallback((phrase: string) => setDraft((d) => (d ? `${d.trimEnd()} ${phrase}` : phrase)), []));
   const { pause: pauseMic, resume: resumeMic } = speech;
-  const { voice, speak, stop } = useExaminerVoice(examId, { onStart: pauseMic, onEnd: resumeMic });
+  const { voice, speak, stop, level } = useExaminerVoice(examId, { onStart: pauseMic, onEnd: resumeMic });
 
   const lastExaminer = [...turns].reverse().find((t) => t.role === "examiner");
   const [typingFrom, setTypingFrom] = useState<{ id: string; at: number } | null>(null);
 
-  // A new examiner turn: speak it (or just type it out).
-  const spokenRef = useRef<string | null>(initialTurns.length > 1 ? (lastExaminer?.id ?? null) : null);
-  useEffect(() => {
-    if (!lastExaminer || spokenRef.current === lastExaminer.id) return;
-    spokenRef.current = lastExaminer.id;
+  // Turns already said aloud, so starting Talk never repeats one.
+  const saidRef = useRef(new Set<string>());
+  const sayAloud = useCallback(
+    (turn: RoomTurn) => {
+      saidRef.current.add(turn.id);
+      setTypingFrom({ id: turn.id, at: Date.now() });
+      void speak(turn.id, turn.text);
+    },
+    [speak],
+  );
 
-    setTypingFrom({ id: lastExaminer.id, at: Date.now() });
-    if (soundOn) void speak(lastExaminer.id, lastExaminer.text);
-    else if (talk) resumeMic();
-  }, [lastExaminer, soundOn, speak, talk, resumeMic]);
+  // A new examiner turn: speak it (or just type it out). Before Talk has been
+  // started it waits, so the question appears as he says it, not twice.
+  const [shownId, setShownId] = useState<string | null>(initialTurns.length > 1 ? (lastExaminer?.id ?? null) : null);
+  useEffect(() => {
+    if (!lastExaminer || shownId === lastExaminer.id) return;
+    if (talk && !live) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to a new examiner turn from the server
+    setShownId(lastExaminer.id);
+    if (soundOn) sayAloud(lastExaminer);
+    else {
+      setTypingFrom({ id: lastExaminer.id, at: Date.now() });
+      if (talk) resumeMic();
+    }
+  }, [lastExaminer, shownId, soundOn, sayAloud, talk, live, resumeMic]);
+  const waitingToSay = talk && !live && lastExaminer && shownId !== lastExaminer.id ? lastExaminer.id : null;
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 250);
@@ -142,15 +161,21 @@ export function ExamRoom({
 
   const startTalk = () => {
     setTalk(true);
+    setLive(true);
     setHold(false);
     setSoundOn(true);
     speech.setListening(true);
     // This click is the user gesture browsers need before playing audio.
-    if (lastExaminer && turns.at(-1)?.id === lastExaminer.id && !closed) void speak(lastExaminer.id, lastExaminer.text);
+    // Say the current question only if he hasn't said it yet.
+    if (lastExaminer && turns.at(-1)?.id === lastExaminer.id && !closed && !saidRef.current.has(lastExaminer.id)) {
+      setShownId(lastExaminer.id);
+      sayAloud(lastExaminer);
+    }
   };
 
   const stopTalk = () => {
     setTalk(false);
+    setLive(false);
     stop();
     speech.setListening(false);
   };
@@ -193,7 +218,15 @@ export function ExamRoom({
 
   const heardAgo = now - speech.lastHeard();
   const hasSpoken = !!(draft.trim() || speech.caption.trim());
-  const talkState: "speaking" | "thinking" | "listening" | "idle" = voice.active ? "speaking" : waiting ? "thinking" : speech.on ? "listening" : "idle";
+  const talkState: "speaking" | "thinking" | "listening" | "idle" | "start" = !live
+    ? "start"
+    : voice.active
+      ? "speaking"
+      : waiting
+        ? "thinking"
+        : speech.on
+          ? "listening"
+          : "idle";
   const sendProgress =
     talk && talkState === "listening" && hasSpoken && !hold && !speech.caption && heardAgo > SILENCE_WARN_MS
       ? Math.min(1, (heardAgo - SILENCE_WARN_MS) / (SILENCE_MS - SILENCE_WARN_MS))
@@ -248,6 +281,9 @@ export function ExamRoom({
 
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex shrink-0 justify-center border-b border-line bg-panel py-4">
+            <ProfessorAvatar speaking={voice.speaking} level={level} listening={talkState === "listening"} className="h-[clamp(140px,26vh,260px)]" />
+          </div>
           {/* Transcript */}
           <div className="min-h-0 flex-1 overflow-y-auto">
             <div className="mx-auto flex max-w-[720px] flex-col gap-5 px-6 py-8">
@@ -255,6 +291,7 @@ export function ExamRoom({
                 <TurnView
                   key={t.id}
                   turn={t}
+                  hidden={t.id === waitingToSay}
                   showCoaching={mode === "coach"}
                   typing={
                     typingFrom?.id === t.id
@@ -289,6 +326,8 @@ export function ExamRoom({
               ) : talk ? (
                 <TalkBar
                   state={talkState}
+                  canTalk={speech.supported}
+                  onStart={startTalk}
                   hold={hold}
                   hasSpoken={hasSpoken}
                   sendProgress={sendProgress}
@@ -315,7 +354,7 @@ export function ExamRoom({
                     disabled={waiting}
                   />
                   <div className="flex items-center gap-2">
-                    {speech.supported && canSpeak && (
+                    {speech.supported && (
                       <Button size="sm" variant="primary" onClick={startTalk}>
                         <AudioLines size={14} strokeWidth={1.5} /> Talk
                       </Button>
@@ -362,6 +401,8 @@ export function ExamRoom({
 /** Talk mode controls: a status orb, what it's doing, and the few buttons you need. */
 function TalkBar({
   state,
+  canTalk,
+  onStart,
   hold,
   hasSpoken,
   sendProgress,
@@ -370,7 +411,9 @@ function TalkBar({
   onHold,
   onType,
 }: {
-  state: "speaking" | "thinking" | "listening" | "idle";
+  state: "speaking" | "thinking" | "listening" | "idle" | "start";
+  canTalk: boolean;
+  onStart: () => void;
   hold: boolean;
   hasSpoken: boolean;
   sendProgress: number;
@@ -379,6 +422,23 @@ function TalkBar({
   onHold: () => void;
   onType: () => void;
 }) {
+  if (state === "start") {
+    return (
+      <div className="flex items-center gap-3">
+        <p className="flex-1 text-body text-ink-muted">
+          {canTalk ? "Talk it through out loud, like the real exam. Your browser will ask to use the microphone." : "This browser can't record audio. Type your answers instead."}
+        </p>
+        {canTalk && (
+          <Button variant="primary" onClick={onStart}>
+            <AudioLines size={16} strokeWidth={1.5} /> Start talking
+          </Button>
+        )}
+        <Button onClick={onType}>
+          <Keyboard size={16} strokeWidth={1.5} /> Type instead
+        </Button>
+      </div>
+    );
+  }
   const label =
     state === "speaking"
       ? "Examiner is speaking"
@@ -499,12 +559,15 @@ function CoachPanel({ coaching, roadmap, items, currentItemId }: { coaching: str
 
 function TurnView({
   turn,
+  hidden,
   showCoaching,
   typing,
   speaking,
   now,
 }: {
   turn: RoomTurn;
+  /** Not said yet: waiting for Start talking. */
+  hidden?: boolean;
   showCoaching: boolean;
   typing: { from: number; startTimes?: number[]; waitForVoice: boolean } | null;
   speaking: boolean;
@@ -512,6 +575,9 @@ function TurnView({
 }) {
   if (turn.role === "student") {
     return <p className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-lg bg-panel-hover px-4 py-3 text-body">{turn.text}</p>;
+  }
+  if (hidden) {
+    return <p className="text-small text-ink-muted">The examiner is ready. Press Start talking and he&apos;ll ask his first question.</p>;
   }
   let shown = turn.text.length;
   if (typing && !prefersReducedMotion()) shown = typing.waitForVoice ? 0 : visibleChars(turn.text, now - typing.from, { startTimes: typing.startTimes });

@@ -132,3 +132,18 @@ export function takeJsonObject(buffer: string): { json: string; rest: string } |
   }
   return null;
 }
+
+/**
+ * A single-use token for ElevenLabs realtime speech-to-text, so the browser
+ * can stream the student's mic straight to ElevenLabs without our key.
+ * Expires after 15 minutes or on first use.
+ */
+export async function realtimeSttToken(maxSessionSeconds = 900): Promise<string> {
+  const url = new URL(`${API}/v1/single-use-token/realtime_scribe`);
+  url.searchParams.set("max_session_duration_seconds", String(maxSessionSeconds));
+  const res = await fetch(url, { method: "POST", headers: { "xi-api-key": elevenLabsKey() } });
+  if (!res.ok) throw new Error(`ElevenLabs token ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const body = (await res.json()) as { token?: string };
+  if (!body.token) throw new Error("ElevenLabs token: no token in response");
+  return body.token;
+}
