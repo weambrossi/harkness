@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, count, desc, eq, gte } from "drizzle-orm";
-import { EXAM_MODES, exams, turns, type Exam, type ExamMode, type Learner, type Turn } from "@/db/schema";
+import { EXAM_MODES, exams, turns, type Exam, type ExamMode, type Learner, type RoadmapStep, type Turn } from "@/db/schema";
 import type { Passage } from "@/lib/course/retrieve";
 import { EXAM_LENGTHS, type ExamItem } from "@/lib/exam/items";
 import { ExamReportSchema } from "@/lib/exam/report";
@@ -119,6 +119,7 @@ async function examinerTurn(exam: Exam, list: Turn[], now: Date): Promise<Examin
       timeUp: clock.timeUp,
       passages: turnPassages(exam, list),
       transcript: list.map((t) => ({ role: t.role, itemId: t.itemId, text: t.text })),
+      roadmap: exam.mode === "coach" ? exam.roadmap : undefined,
     }),
     temperature: 0.7,
     timeoutMs: 45_000,
@@ -143,10 +144,23 @@ async function addExaminerTurn(exam: Exam, list: Turn[]): Promise<Turn> {
   const turn = appendTurn(exam.id, list.length, { role: "examiner", itemId, kind: out.kind, text: out.say.trim(), note: out.note.trim() || null, coaching, at: now });
   getDb()
     .update(exams)
-    .set({ currentItemId: itemId ?? exam.currentItemId, model: out.model })
+    .set({
+      currentItemId: itemId ?? exam.currentItemId,
+      model: out.model,
+      ...(exam.mode === "coach" ? { roadmap: cleanRoadmap(out.roadmap, exam.items) } : {}),
+    })
     .where(eq(exams.id, exam.id))
     .run();
   return turn;
+}
+
+/** Keep the model's roadmap sane: known items only, short, at most 8 steps. */
+export function cleanRoadmap(steps: ExaminerTurn["roadmap"], items: ExamItem[]): RoadmapStep[] {
+  const ids = new Set(items.map((i) => i.id));
+  return steps
+    .map((s) => ({ itemId: ids.has(s.itemId) ? s.itemId : "general", text: s.text.trim().slice(0, 120), done: !!s.done }))
+    .filter((s) => s.text)
+    .slice(0, 8);
 }
 
 /* ───────────── Lifecycle ───────────── */

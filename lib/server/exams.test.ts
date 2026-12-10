@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { exams, learners, type Learner } from "@/db/schema";
 import { createDb, setDbForTests } from "@/lib/server/db";
 import { setCorpusForTests } from "@/lib/server/course/corpus";
-import { answer, endExam, ExamError, loadExam, startExam, writeReport } from "./exams";
+import { answer, cleanRoadmap, endExam, ExamError, loadExam, startExam, writeReport } from "./exams";
 import { saveItems } from "./learner";
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, set: () => {}, delete: () => {} }) }));
@@ -74,5 +74,23 @@ describe("practice exam", () => {
 
   it("only practises the student's own items", async () => {
     await expect(startExam(learner, { itemIds: ["nope"], minutes: 15 })).rejects.toThrow(/at least one/);
+  });
+});
+
+describe("cleanRoadmap", () => {
+  it("keeps known items, trims, drops blanks and caps at 8 steps", () => {
+    const items = [{ id: "i1", readingIds: [], title: "A", note: "" }];
+    const out = cleanRoadmap(
+      [
+        { itemId: "i1", text: "  Use the return scene  ", done: false },
+        { itemId: "nope", text: "Say what's at stake", done: true },
+        { itemId: "i1", text: "   ", done: false },
+        ...Array.from({ length: 10 }, (_, n) => ({ itemId: "i1", text: `step ${n}`, done: false })),
+      ],
+      items,
+    );
+    expect(out[0]).toEqual({ itemId: "i1", text: "Use the return scene", done: false });
+    expect(out[1].itemId).toBe("general");
+    expect(out).toHaveLength(8);
   });
 });

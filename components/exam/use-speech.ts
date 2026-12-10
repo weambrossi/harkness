@@ -41,6 +41,7 @@ export function useSpeech(onUtterance: (text: string) => void) {
   const wantRef = useRef(false); // student wants the mic on
   const pausedRef = useRef(false); // temporarily paused (examiner speaking)
   const segRef = useRef(createSegmenter({ pauseMs: 1_200, maxSegmentMs: 25_000 }));
+  const lastHeardRef = useRef(0); // last time any words came in
   const cbRef = useRef(onUtterance);
   useEffect(() => {
     cbRef.current = onUtterance;
@@ -68,6 +69,7 @@ export function useSpeech(onUtterance: (text: string) => void) {
         else interim += r[0].transcript + " ";
       }
       if (pausedRef.current) return;
+      if ((finalText + interim).trim()) lastHeardRef.current = Date.now();
       segRef.current.onResult({ finalText, interimText: interim, at: Date.now() });
       setCaption(segRef.current.current());
     };
@@ -147,7 +149,25 @@ export function useSpeech(onUtterance: (text: string) => void) {
     if (wantRef.current) startRecognition();
   }, [startRecognition]);
 
+  /** Turn listening on or off (idempotent, unlike toggle). */
+  const setListening = useCallback(
+    (want: boolean) => {
+      if (want !== wantRef.current) toggle();
+    },
+    [toggle],
+  );
+
+  /** Commit any half-heard phrase now (e.g. before auto-sending). */
+  const flush = useCallback(() => {
+    const text = segRef.current.current().trim();
+    segRef.current.reset();
+    setCaption("");
+    if (text) cbRef.current(text);
+  }, []);
+
+  const lastHeard = useCallback(() => lastHeardRef.current, []);
+
   useEffect(() => () => stopRecognition(), [stopRecognition]);
 
-  return { supported, on, toggle, caption, error, pause, resume };
+  return { supported, on, toggle, setListening, flush, lastHeard, caption, error, pause, resume };
 }

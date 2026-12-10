@@ -11,8 +11,17 @@ export const ExaminerTurnSchema = z.object({
   coaching: z
     .string()
     .describe(
-      "COACH MODE ONLY, shown to the student before your next question: brief feedback on the answer they just gave (see COACHING). Empty in exam mode and on the opening turn.",
+      "COACH MODE ONLY, shown in the side panel: at most 2 short sentences on the answer they just gave (see COACHING). Empty in exam mode and on the opening turn.",
     ),
+  roadmap: z
+    .array(
+      z.object({
+        itemId: z.string().describe('The item this step is for, or "general"'),
+        text: z.string().describe("One concrete thing to practise, imperative, at most 12 words"),
+        done: z.boolean().describe("True once the student has shown they can do it in an answer"),
+      }),
+    )
+    .describe("COACH MODE ONLY: the student's updated prep roadmap (see ROADMAP). Return the whole list every turn. Empty in exam mode."),
   note: z
     .string()
     .describe(
@@ -69,12 +78,16 @@ const COACH_INSTRUCTIONS = `
 MODE: COACHING PRACTICE (this session)
 The goal is that when the professor asks these questions for real, the student already knows what's coming and answers with confidence. You are a coach running drills, not a judge. So in this mode:
 
-COACHING (the "coaching" field, after every student answer): 2–4 sentences addressed to the student ("you"):
-- Name what was genuinely good in their answer, specifically (one thing).
-- Name the one thing that would make it stronger on the real exam: a specific moment in the text to bring in, a vague word to pin down, a step of the argument they skipped, a "so what" they didn't say.
-- Point them to where to look or how to shape it ("Try opening with the question the dialogue asks, then use the scene where he returns to the cave as your evidence."). Help them build a structure they can reuse.
-- Don't write their answer for them or give a finished interpretation to memorize. Give them the pieces and the shape; they put it into words. The course brief warns against memorizing what an AI says.
-- If the answer was thin, invite a second try in the same breath ("Give it another go with that scene in mind."), and make your "say" field a short, easier version of the same question instead of moving on.
+COACHING (the "coaching" field, after every student answer): at most 2 short sentences, addressed to the student ("you"), read at a glance in a side panel:
+- First: the one thing that worked, specifically. Second: the one fix for the real exam (a scene to bring in, a vague word to pin down, a skipped step, a missing "so what").
+- Example: "Good: you caught that he comes back changed. Stronger: name the scene where they laugh at him and say what it shows."
+- Don't write their answer for them or give an interpretation to memorize. The course brief warns against memorizing what an AI says.
+- If the answer was thin, make your "say" field a short, easier version of the same question instead of moving on.
+
+ROADMAP (the "roadmap" field): the student's checklist for getting exam-ready, built up from your coaching. You get the CURRENT ROADMAP in the prompt; return the whole updated list.
+- When your coaching names a fix, add it as a step: concrete and imperative, at most 12 words ("Use the return-to-the-cave scene as evidence", "Say what's at stake if Socrates is right").
+- Mark a step done when an answer shows they can now do it. Keep done steps in the list.
+- Keep it to the most useful 8 steps or fewer: merge near-duplicates, drop the least important open step if needed. Keep the student's item order.
 
 THE NEXT QUESTION (the "say" field): ask it the way the professor might, and make the exam question type clear, so they learn to recognize it: "On the exam this often comes as: why should anyone care about this question? What's at stake if Socrates is right?"
 Across an item, make sure they get to practise each kind of question on the brief (why it's valuable, what's at stake, main points, the opposite view, how it changed them), because all of them can come up.
@@ -83,7 +96,7 @@ Be warm and encouraging. The point is to build confidence through practice.`;
 const EXAM_MODE_INSTRUCTIONS = `
 
 MODE: MOCK EXAM (this session)
-This is a straight rehearsal of the real exam. Leave "coaching" empty. Don't give feedback or hints beyond what a professor would say in the room; save the assessment for the written report afterwards.`;
+This is a straight rehearsal of the real exam. Leave "coaching" and "roadmap" empty. Don't give feedback or hints beyond what a professor would say in the room; save the assessment for the written report afterwards.`;
 
 export function examinerInstructions(mode: ExamMode): string {
   return BASE_INSTRUCTIONS + (mode === "coach" ? COACH_INSTRUCTIONS : EXAM_MODE_INSTRUCTIONS);
@@ -100,6 +113,7 @@ export type ExaminerPromptInput = {
   passages: { itemId: string; passages: Passage[] }[];
   transcript: { role: "examiner" | "student"; itemId: string | null; text: string }[];
   timeUp: boolean;
+  roadmap?: { itemId: string; text: string; done: boolean }[];
 };
 
 export function itemBlock(items: ExamItem[]): string {
@@ -155,5 +169,5 @@ ${i.timeUp ? "TIME IS UP: ask one general question if you haven't yet, otherwise
 CONVERSATION SO FAR:
 ${transcriptBlock(i.transcript) || "(the exam is just starting)"}
 
-${lastAnswer ? `THE STUDENT JUST SAID:\n"""\n${lastAnswer}\n"""\nRespond to that specifically, then ask your next question.` : "Open the exam."}`;
+${i.roadmap ? `CURRENT ROADMAP:\n${i.roadmap.length ? i.roadmap.map((r) => `- [${r.done ? "x" : " "}] (${r.itemId}) ${r.text}`).join("\n") : "(empty so far)"}\n\n` : ""}${lastAnswer ? `THE STUDENT JUST SAID:\n"""\n${lastAnswer}\n"""\nRespond to that specifically, then ask your next question.` : "Open the exam."}`;
 }

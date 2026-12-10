@@ -15,6 +15,13 @@
       "when": 1796862068043,
       "tag": "0001_coach_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796868818012,
+      "tag": "0002_roadmap",
+      "breakpoints": true
     }
   ]
 }

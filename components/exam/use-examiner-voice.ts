@@ -25,6 +25,18 @@ function b64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
   return out;
 }
 
+/** Best-sounding installed browser voice (Siri/"Natural"/"Premium" voices beat the defaults). */
+function pickBrowserVoice(): SpeechSynthesisVoice | null {
+  if (typeof speechSynthesis === "undefined") return null;
+  const lang = (navigator.language || "en-US").slice(0, 2);
+  const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith(lang));
+  const score = (v: SpeechSynthesisVoice) =>
+    (/natural|neural|premium|enhanced|siri/i.test(v.name) ? 4 : 0) + (/google/i.test(v.name) ? 2 : 0) + (/samantha|ava|allison|daniel|karen/i.test(v.name) ? 1 : 0);
+  return voices.sort((a, b) => score(b) - score(a))[0] ?? null;
+}
+
+export const browserVoiceSupported = () => typeof window !== "undefined" && "speechSynthesis" in window;
+
 /**
  * Plays an examiner turn through our server's ElevenLabs stream (never
  * ElevenLabs directly). Streams with MediaSource when the browser supports
@@ -40,6 +52,7 @@ export function useExaminerVoice(examId: string, hooks: { onStart?: () => void; 
   }, [hooks]);
 
   const stop = useCallback(() => {
+    if (browserVoiceSupported()) speechSynthesis.cancel();
     abortRef.current?.abort();
     abortRef.current = null;
     const a = audioRef.current;
@@ -53,7 +66,7 @@ export function useExaminerVoice(examId: string, hooks: { onStart?: () => void; 
   }, []);
 
   const speak = useCallback(
-    async (turnId: string) => {
+    async (turnId: string, text?: string) => {
       stop();
       const controller = new AbortController();
       abortRef.current = controller;
@@ -69,7 +82,21 @@ export function useExaminerVoice(examId: string, hooks: { onStart?: () => void; 
 
       try {
         const res = await fetch(`/api/exams/${examId}/turns/${turnId}/speech`, { signal: controller.signal });
-        if (res.status !== 200 || !res.body) return finish(true);
+        if (res.status !== 200 || !res.body) {
+          // No ElevenLabs voice configured: fall back to the browser's own voice.
+          if (!text || !browserVoiceSupported()) return finish(true);
+          const u = new SpeechSynthesisUtterance(text);
+          const v = pickBrowserVoice();
+          if (v) u.voice = v;
+          u.rate = 1.02;
+          u.onstart = () => setVoice((s) => (s.turnId === turnId ? { ...s, speaking: true, startedAt: Date.now() } : s));
+          u.onend = () => finish(false);
+          u.onerror = (e) => finish(e.error !== "interrupted" && e.error !== "canceled");
+          controller.signal.addEventListener("abort", () => speechSynthesis.cancel());
+          speechSynthesis.cancel();
+          speechSynthesis.speak(u);
+          return;
+        }
 
         const audio = new Audio();
         audioRef.current = audio;
@@ -145,6 +172,15 @@ export function useExaminerVoice(examId: string, hooks: { onStart?: () => void; 
     },
     [examId, stop],
   );
+
+  // Chrome loads its voice list lazily; ask early so the first turn gets a good one.
+  useEffect(() => {
+    if (!browserVoiceSupported()) return;
+    speechSynthesis.getVoices();
+    const warm = () => speechSynthesis.getVoices();
+    speechSynthesis.addEventListener("voiceschanged", warm);
+    return () => speechSynthesis.removeEventListener("voiceschanged", warm);
+  }, []);
 
   useEffect(() => () => stop(), [stop]);
 

@@ -19,6 +19,7 @@ export default async function ExamPage({ params }: PageProps<"/exam/[examId]">) 
       startedAt={exam.startedAt.getTime()}
       initialTurns={turns.map((t) => ({ id: t.id, role: t.role, itemId: t.itemId, text: t.text, kind: t.kind, coaching: t.coaching }))}
       mode={exam.mode}
+      initialRoadmap={exam.roadmap}
       voiceAvailable={examinerVoiceId() != null}
       mock={aiMockEnabled()}
     />

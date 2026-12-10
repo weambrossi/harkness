@@ -32,6 +32,8 @@ export const learners = sqliteTable("learners", {
     .$onUpdateFn(() => new Date()),
 });
 
+export type RoadmapStep = { itemId: string; text: string; done: boolean };
+
 /** coach = practice with feedback after each answer; exam = a straight mock exam, no hints. */
 export const EXAM_MODES = ["coach", "exam"] as const;
 export type ExamMode = (typeof EXAM_MODES)[number];
@@ -56,6 +58,8 @@ export const exams = sqliteTable(
     startedAt: ts("started_at").notNull(),
     endedAt: ts("ended_at"),
     report: text("report", { mode: "json" }).$type<ExamReport>(),
+    /** Coach mode: the prep checklist the examiner builds from its coaching. */
+    roadmap: text("roadmap", { mode: "json" }).$type<RoadmapStep[]>().notNull().default([]),
     reportError: text("report_error"),
     model: text("model"),
   },

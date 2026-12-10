@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXAMINER_INSTRUCTIONS, examinerPrompt, type ExaminerPromptInput } from "./examiner";
+import { EXAMINER_INSTRUCTIONS, examinerInstructions, examinerPrompt, type ExaminerPromptInput } from "./examiner";
 
 const base: ExaminerPromptInput = {
   items: [{ id: "i1", readingIds: ["plato-cave"], title: "Plato's cave", note: "" }],
@@ -31,5 +31,20 @@ describe("examinerPrompt", () => {
     expect(EXAMINER_INSTRUCTIONS).toContain("Never ask a generic question");
     expect(EXAMINER_INSTRUCTIONS).toContain("never repeat the same question");
     expect(EXAMINER_INSTRUCTIONS).toContain("You never lecture");
+  });
+});
+
+describe("roadmap", () => {
+  it("shows the current roadmap to the examiner in coach mode", () => {
+    const prompt = examinerPrompt({ ...base, roadmap: [{ itemId: "i1", text: "Use the return scene as evidence", done: true }] });
+    expect(prompt).toContain("CURRENT ROADMAP:\n- [x] (i1) Use the return scene as evidence");
+  });
+
+  it("leaves the roadmap out in exam mode", () => {
+    expect(examinerPrompt(base)).not.toContain("CURRENT ROADMAP");
+  });
+
+  it("asks for short coaching", () => {
+    expect(examinerInstructions("coach")).toContain("at most 2 short sentences");
   });
 });

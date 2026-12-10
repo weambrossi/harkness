@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AiJobError } from "@/lib/server/ai/run";
-import { answer, ExamError } from "@/lib/server/exams";
+import { answer, ExamError, loadExam } from "@/lib/server/exams";
 import { currentLearner } from "@/lib/server/learner";
 
 const Body = z.object({ text: z.string() });
@@ -17,7 +17,8 @@ export async function POST(req: Request, ctx: RouteContext<"/api/exams/[examId]/
 
   try {
     const turns = await answer(examId, learner.id, body.data.text);
-    return Response.json({ turns });
+    const roadmap = loadExam(examId, learner.id)?.exam.roadmap ?? [];
+    return Response.json({ turns, roadmap });
   } catch (error) {
     if (error instanceof ExamError) return Response.json({ error: error.message, code: error.code }, { status: STATUS[error.code] });
     if (error instanceof AiJobError) {

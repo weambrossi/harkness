@@ -25,20 +25,27 @@ const MOCKS: Partial<Record<AiJobName, Mock>> = {
     const ids = itemIds(prompt);
     const studentTurns = (prompt.match(/^STUDENT/gm) ?? []).length;
     if (prompt.includes("TIME IS UP") && prompt.includes("knowledge most worth having")) {
-      return { coaching: "", note: "", itemId: "general", kind: "closing", say: "That's our time. Thank you, that was a good conversation." };
+      return { coaching: "", roadmap: [], note: "", itemId: "general", kind: "closing", say: "That's our time. Thank you, that was a good conversation." };
     }
     if (prompt.includes("TIME IS UP")) {
-      return { coaching: "", note: "Mock note.", itemId: "general", kind: "general", say: "To finish: what is the knowledge most worth having, and why?" };
+      return { coaching: "", roadmap: [], note: "Mock note.", itemId: "general", kind: "general", say: "To finish: what is the knowledge most worth having, and why?" };
     }
     const itemIndex = Math.floor(studentTurns / QUESTIONS.length) % Math.max(ids.length, 1);
     const [kind, question] = QUESTIONS[studentTurns % QUESTIONS.length];
     const itemId = ids[itemIndex] ?? "general";
     const opening = studentTurns === 0 ? "Welcome. Let's begin with your first item. " : "";
     return {
+      roadmap:
+        studentTurns === 0
+          ? []
+          : [
+              { itemId: "general", text: "(Canned) Point to one specific scene as evidence", done: false },
+              { itemId: "general", text: "(Canned) Say why the question matters", done: studentTurns > 1 },
+            ],
       coaching:
         studentTurns === 0
           ? ""
-          : "(Canned coaching) Good start: you named what happens in the text. To make it exam-ready, point to one specific moment and say why it matters.",
+          : "(Canned) Good: you named what happens. Stronger: point to one specific scene.",
       note: studentTurns === 0 ? "" : "Mock note: the answer was a reasonable start but stayed general.",
       itemId,
       kind,
