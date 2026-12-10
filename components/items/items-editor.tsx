@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { ArrowDown, ArrowUp, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ListChecks, Plus, Search, Trash2, X } from "lucide-react";
 import { saveItemsAction } from "@/app/actions/learner";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/form";
@@ -18,7 +18,9 @@ type SaveState = "saved" | "saving" | "error";
 /** The student's 8 exam items: pick from the syllabus or write your own, in your order. Autosaves. */
 export function ItemsEditor({ initial }: { initial: ExamItem[] }) {
   const [items, setItems] = useState<ExamItem[]>(initial);
-  const [save, setSave] = useState<{ state: SaveState; error?: string }>({ state: "saved" });
+  const [save, setSave] = useState<{ state: SaveState; error?: string }>({
+    state: "saved",
+  });
   const [picking, setPicking] = useState(initial.length === 0);
   const [, startTransition] = useTransition();
   const first = useRef(true);
@@ -28,7 +30,6 @@ export function ItemsEditor({ initial }: { initial: ExamItem[] }) {
       first.current = false;
       return;
     }
-     
     setSave({ state: "saving" });
     const t = setTimeout(() => {
       startTransition(async () => {
@@ -52,6 +53,25 @@ export function ItemsEditor({ initial }: { initial: ExamItem[] }) {
   const full = items.length >= ITEM_COUNT;
   const used = new Set(items.flatMap((i) => i.readingIds));
 
+  /** Tick a reading: it becomes an item. Untick: its item goes (or it leaves a multi-reading item). */
+  const toggleReading = (readingId: string) =>
+    setItems((xs) => {
+      if (xs.some((x) => x.readingIds.includes(readingId))) {
+        return xs
+          .map((x) =>
+            x.readingIds.includes(readingId) && x.readingIds.length > 1
+              ? {
+                  ...x,
+                  readingIds: x.readingIds.filter((r) => r !== readingId),
+                }
+              : x,
+          )
+          .filter((x) => !(x.readingIds.length === 1 && x.readingIds[0] === readingId));
+      }
+      if (xs.length >= ITEM_COUNT) return xs;
+      return [...xs, itemForReading(readingId, newId())];
+    });
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between text-small text-ink-muted">
@@ -62,6 +82,31 @@ export function ItemsEditor({ initial }: { initial: ExamItem[] }) {
           {save.state === "saving" ? "Saving…" : save.state === "error" ? save.error : "Saved"}
         </span>
       </div>
+
+      {picking ? (
+        <ReadingPicker
+          used={used}
+          count={items.length}
+          full={full}
+          onToggle={toggleReading}
+          onOwn={() => {
+            setItems((xs) => [...xs, { id: newId(), readingIds: [], title: "", note: "" }]);
+            setPicking(false);
+          }}
+          onClose={() => setPicking(false)}
+        />
+      ) : (
+        <div className="flex gap-2">
+          <Button onClick={() => setPicking(true)}>
+            <ListChecks size={16} strokeWidth={1.5} /> Choose readings
+          </Button>
+          {!full && (
+            <Button onClick={() => setItems((xs) => [...xs, { id: newId(), readingIds: [], title: "", note: "" }])}>
+              <Plus size={16} strokeWidth={1.5} /> Your own topic
+            </Button>
+          )}
+        </div>
+      )}
 
       {items.length > 0 && (
         <ol className="flex flex-col gap-4">
@@ -78,26 +123,6 @@ export function ItemsEditor({ initial }: { initial: ExamItem[] }) {
           ))}
         </ol>
       )}
-
-      {!full &&
-        (picking ? (
-          <ReadingPicker
-            used={used}
-            onPick={(readingId) => {
-              setItems((xs) => [...xs, itemForReading(readingId, newId())]);
-              if (items.length + 1 >= ITEM_COUNT) setPicking(false);
-            }}
-            onOwn={() => {
-              setItems((xs) => [...xs, { id: newId(), readingIds: [], title: "", note: "" }]);
-              setPicking(false);
-            }}
-            onClose={items.length ? () => setPicking(false) : undefined}
-          />
-        ) : (
-          <Button onClick={() => setPicking(true)} className="self-start">
-            <Plus size={16} strokeWidth={1.5} /> Add an item
-          </Button>
-        ))}
     </div>
   );
 }
@@ -123,7 +148,12 @@ function ItemCard({
       <span
         aria-hidden
         className="sticky flex h-9 w-9 shrink-0 items-center justify-center text-h3 text-sticky-ink"
-        style={{ background: COLORS[index % COLORS.length], "--tilt": `${index % 2 ? 2 : -2}deg` } as React.CSSProperties}
+        style={
+          {
+            background: COLORS[index % COLORS.length],
+            "--tilt": `${index % 2 ? 2 : -2}deg`,
+          } as React.CSSProperties
+        }
       >
         {index + 1}
       </span>
@@ -141,7 +171,16 @@ function ItemCard({
             return (
               <span key={id} className="inline-flex items-center gap-1 rounded-md border border-line bg-paper px-2 py-0.5 text-small">
                 {r ? readingLabel(r) : id}
-                <button type="button" aria-label="Remove reading" onClick={() => onChange({ readingIds: item.readingIds.filter((x) => x !== id) })} className="text-ink-muted hover:text-ink">
+                <button
+                  type="button"
+                  aria-label="Remove reading"
+                  onClick={() =>
+                    onChange({
+                      readingIds: item.readingIds.filter((x) => x !== id),
+                    })
+                  }
+                  className="text-ink-muted hover:text-ink"
+                >
                   <X size={12} strokeWidth={1.5} />
                 </button>
               </span>
@@ -165,7 +204,8 @@ function ItemCard({
         </div>
         {missing.length > 0 && (
           <p className="text-small text-ink-muted">
-            The examiner doesn&apos;t have the text of {missing.map((id) => readingById(id)?.author).join(", ")} (not in the course folder), so it will go on general knowledge for that.
+            The examiner doesn&apos;t have the text of {missing.map((id) => readingById(id)?.author).join(", ")} (not in the course folder), so it will go on
+            general knowledge for that.
           </p>
         )}
         <Textarea
@@ -194,22 +234,33 @@ function ItemCard({
 
 function IconButton({ label, children, ...props }: { label: string } & React.ComponentPropsWithoutRef<"button">) {
   return (
-    <button type="button" aria-label={label} title={label} className="rounded-md p-1.5 text-ink-muted hover:bg-panel-hover hover:text-ink disabled:opacity-30" {...props}>
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className="rounded-md p-1.5 text-ink-muted hover:bg-panel-hover hover:text-ink disabled:opacity-30"
+      {...props}
+    >
       {children}
     </button>
   );
 }
 
+/** The syllabus as a checklist: tick as many readings as you like (up to 8); each becomes an item. */
 function ReadingPicker({
   used,
-  onPick,
+  count,
+  full,
+  onToggle,
   onOwn,
   onClose,
 }: {
   used: Set<string>;
-  onPick: (readingId: string) => void;
+  count: number;
+  full: boolean;
+  onToggle: (readingId: string) => void;
   onOwn: () => void;
-  onClose?: () => void;
+  onClose: () => void;
 }) {
   const [q, setQ] = useState("");
   const days = useMemo(() => {
@@ -224,7 +275,7 @@ function ReadingPicker({
 
   return (
     <div className="rounded-lg border border-line bg-panel">
-      <div className="flex items-center gap-2 border-b border-line p-3">
+      <div className="[position:sticky] top-0 z-10 flex items-center gap-2 rounded-t-lg border-b border-line bg-panel p-3">
         <Search size={16} strokeWidth={1.5} className="text-ink-muted" />
         <input
           value={q}
@@ -233,36 +284,56 @@ function ReadingPicker({
           className="h-8 flex-1 bg-transparent text-body outline-none placeholder:text-ink-faint"
           autoFocus
         />
-        <Button size="sm" onClick={onOwn}>
-          Your own topic
-        </Button>
-        {onClose && (
-          <button type="button" aria-label="Close" onClick={onClose} className="rounded-md p-1 text-ink-muted hover:bg-panel-hover hover:text-ink">
-            <X size={16} strokeWidth={1.5} />
-          </button>
+        <span className={cn("shrink-0 text-small", full ? "font-medium text-ink" : "text-ink-muted")}>
+          {count} of {ITEM_COUNT} picked
+        </span>
+        {!full && (
+          <Button size="sm" onClick={onOwn}>
+            Your own topic
+          </Button>
         )}
+        <Button size="sm" variant="primary" onClick={onClose}>
+          Done
+        </Button>
       </div>
-      <div className="max-h-[420px] overflow-y-auto p-2">
+      {full && <p className="border-b border-line px-4 py-2 text-small text-ink-muted">That&apos;s {ITEM_COUNT}. Untick one to swap it for another.</p>}
+      <div className="p-2">
         {days.map((d) => (
           <div key={d.date} className="mb-2">
             <p className="px-2 pb-1 pt-2 text-label text-ink-muted">{classDayLabel(d.date)}</p>
-            {d.readings.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                onClick={() => onPick(r.id)}
-                className="flex w-full items-baseline gap-2 rounded-md px-2 py-1.5 text-left hover:bg-panel-hover"
-              >
-                <span className="text-body">
-                  <span className="font-medium">{r.author}</span>, {r.title}
-                </span>
-                <span className="truncate text-small text-ink-muted">{r.topic}</span>
-                <span className="ml-auto shrink-0 text-small text-ink-faint">
-                  {used.has(r.id) ? "already an item · " : ""}
-                  {r.available ? r.source : "text not in folder"}
-                </span>
-              </button>
-            ))}
+            {d.readings.map((r) => {
+              const checked = used.has(r.id);
+              const disabled = !checked && full;
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={checked}
+                  disabled={disabled}
+                  onClick={() => onToggle(r.id)}
+                  className={cn(
+                    "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-panel-hover disabled:cursor-not-allowed disabled:opacity-40",
+                    checked && "bg-panel-hover",
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border",
+                      checked ? "border-ink bg-ink text-paper" : "border-ink-faint",
+                    )}
+                  >
+                    {checked && <Check size={12} strokeWidth={2.5} />}
+                  </span>
+                  <span className="text-body">
+                    <span className="font-medium">{r.author}</span>, {r.title}
+                  </span>
+                  <span className="truncate text-small text-ink-muted">{r.topic}</span>
+                  <span className="ml-auto shrink-0 text-small text-ink-faint">{r.available ? r.source : "text not in folder"}</span>
+                </button>
+              );
+            })}
           </div>
         ))}
         {!days.length && <p className="p-4 text-small text-ink-muted">Nothing matches. Use &ldquo;Your own topic&rdquo; for something not on the list.</p>}

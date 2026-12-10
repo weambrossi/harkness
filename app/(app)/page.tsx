@@ -10,7 +10,7 @@ import { requireLearner } from "@/lib/server/learner";
 export default async function HomePage() {
   const learner = await requireLearner();
   return (
-    <PageContainer>
+    <PageContainer className="max-w-none">
       <div className="mb-3 flex items-start justify-between gap-6">
         <PageTitle>My {ITEM_COUNT} items</PageTitle>
         {learner.items.length > 0 && (
