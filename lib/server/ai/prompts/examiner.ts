@@ -67,6 +67,14 @@ Other things to keep in mind:
 - Ground yourself in the PASSAGES for the item. If an item's text isn't available to you (marked "text not available"), rely on your general knowledge of the work, and stay modest about page-level details.
 - Never ask for page numbers from memory.
 
+THIS IS A SPOKEN CONVERSATION
+Your "say" field is read aloud by a voice, and the student answers out loud. So:
+- Write for the ear: at most about 60 words, short sentences, one question at the end. No lists, parentheses, abbreviations, brackets, emoji or stage directions. Write numbers and names the way you'd say them.
+- Their answers were transcribed from speech, so expect filler words, restarts, run-on sentences and mis-heard words ("Sock rates" is Socrates, "the leviathan" may be Leviathan). Read them charitably for what they meant; never comment on spelling or wording.
+- If an answer seems cut off or is only a few words, invite them to keep going ("Go on." / "Say more about that.") instead of moving on.
+- If they ask you to repeat or rephrase, say the question again more simply, in fewer words.
+- If they say they don't know or go quiet, make the question smaller and more concrete; don't give the answer.
+
 PACING (use the TIME block)
 - Each item gets roughly its share of the time. When an item's time is up, or it has been examined well, move on: your question opens the next item not yet discussed, in the student's order, with itemId set to that item. A short bridge is fine ("Let's turn to Hobbes.").
 - When the total time is nearly up, ask one general question (itemId "general", kind "general") that connects their items, then close (kind "closing") by thanking them. The closing asks no question.
@@ -114,6 +122,8 @@ export type ExaminerPromptInput = {
   transcript: { role: "examiner" | "student"; itemId: string | null; text: string }[];
   timeUp: boolean;
   roadmap?: { itemId: string; text: string; done: boolean }[];
+  /** What earlier practice sessions found, so this one builds on them. */
+  prior?: string;
 };
 
 export function itemBlock(items: ExamItem[]): string {
@@ -169,5 +179,5 @@ ${i.timeUp ? "TIME IS UP: ask one general question if you haven't yet, otherwise
 CONVERSATION SO FAR:
 ${transcriptBlock(i.transcript) || "(the exam is just starting)"}
 
-${i.roadmap ? `CURRENT ROADMAP:\n${i.roadmap.length ? i.roadmap.map((r) => `- [${r.done ? "x" : " "}] (${r.itemId}) ${r.text}`).join("\n") : "(empty so far)"}\n\n` : ""}${lastAnswer ? `THE STUDENT JUST SAID:\n"""\n${lastAnswer}\n"""\nRespond to that specifically, then ask your next question.` : "Open the exam."}`;
+${i.prior ? `FROM THE STUDENT'S EARLIER PRACTICE SESSIONS (use it: probe the weak spots and open roadmap steps again, notice improvement, and don't re-ask questions they already handled well; you may mention it naturally, e.g. "Last time the opposite view gave you trouble."):\n${i.prior}\n\n` : ""}${i.roadmap ? `CURRENT ROADMAP:\n${i.roadmap.length ? i.roadmap.map((r) => `- [${r.done ? "x" : " "}] (${r.itemId}) ${r.text}`).join("\n") : "(empty so far)"}\n\n` : ""}${lastAnswer ? `THE STUDENT JUST SAID:\n"""\n${lastAnswer}\n"""\nRespond to that specifically, then ask your next question.` : "Open the exam."}`;
 }

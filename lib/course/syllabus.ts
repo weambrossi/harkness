@@ -57,3 +57,25 @@ export function readingsByDay(): { date: string; readings: Reading[] }[] {
   }
   return out;
 }
+
+/**
+ * Names the speech-to-text should expect, so "Glaucon" isn't heard as
+ * "glow con". ElevenLabs allows up to 100 terms and 1,000 characters.
+ */
+export const SPEECH_KEYTERMS: string[] = (() => {
+  const extra = [
+    "Socrates", "Glaucon", "Thrasymachus", "Meno", "Crito", "Leviathan", "Quixote", "Sancho Panza", "Beatrice", "Virgil",
+    "Odysseus", "Aeneas", "Laura", "Faust", "Mephistopheles", "Satan", "eudaimonia", "virtù", "fortuna", "Glorious Revolution",
+    "state of nature", "social contract", "invisible hand", "Kissel",
+  ];
+  const authors = READINGS.flatMap((r) => r.author.split(/,| & | et al\./).map((a) => a.trim())).filter((a) => a && !/^(Various|Bible|Framers)$/.test(a));
+  const terms = [...new Set([...extra, ...authors])].slice(0, 100);
+  const out: string[] = [];
+  let chars = 0;
+  for (const t of terms) {
+    if (chars + t.length > 1_000) break;
+    out.push(t);
+    chars += t.length;
+  }
+  return out;
+})();

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, lt } from "drizzle-orm";
 import { EXAM_MODES, exams, turns, type Exam, type ExamMode, type Learner, type RoadmapStep, type Turn } from "@/db/schema";
 import type { Passage } from "@/lib/course/retrieve";
 import { EXAM_LENGTHS, type ExamItem } from "@/lib/exam/items";
@@ -120,6 +120,7 @@ async function examinerTurn(exam: Exam, list: Turn[], now: Date): Promise<Examin
       passages: turnPassages(exam, list),
       transcript: list.map((t) => ({ role: t.role, itemId: t.itemId, text: t.text })),
       roadmap: exam.mode === "coach" ? exam.roadmap : undefined,
+      prior: priorPractice(exam) || undefined,
     }),
     temperature: 0.7,
     timeoutMs: 45_000,
@@ -147,11 +148,56 @@ async function addExaminerTurn(exam: Exam, list: Turn[]): Promise<Turn> {
     .set({
       currentItemId: itemId ?? exam.currentItemId,
       model: out.model,
-      ...(exam.mode === "coach" ? { roadmap: cleanRoadmap(out.roadmap, exam.items) } : {}),
+      // An empty list back (e.g. on the opening turn) keeps the roadmap rather than wiping it.
+      ...(exam.mode === "coach" && out.roadmap.length ? { roadmap: cleanRoadmap(out.roadmap, exam.items) } : {}),
     })
     .where(eq(exams.id, exam.id))
     .run();
   return turn;
+}
+
+/**
+ * What the student's earlier practice sessions found about the items in this
+ * one (report ratings, gaps and next steps, and roadmap steps still open), so
+ * each session builds on the last instead of starting from scratch.
+ */
+export function priorPractice(exam: Exam, limit = 3): string {
+  const earlier = getDb()
+    .select()
+    .from(exams)
+    .where(and(eq(exams.learnerId, exam.learnerId), lt(exams.startedAt, exam.startedAt)))
+    .orderBy(desc(exams.startedAt))
+    .limit(limit)
+    .all();
+  const ids = new Set(exam.items.map((i) => i.id));
+  const title = (id: string) => exam.items.find((i) => i.id === id)?.title ?? "general";
+  const lines: string[] = [];
+  for (const [n, e] of earlier.entries()) {
+    const when = n === 0 ? "Last session" : `${n + 1} sessions ago`;
+    const parts: string[] = [];
+    for (const r of e.report?.items ?? []) {
+      if (!ids.has(r.itemId) || r.rating === "not_reached") continue;
+      parts.push(`  ${title(r.itemId)}: ${r.rating}${r.gaps.length ? `; gaps: ${r.gaps.slice(0, 2).join(" / ")}` : ""}`);
+    }
+    if (e.report?.nextTime.length) parts.push(`  Next time: ${e.report.nextTime.slice(0, 3).join(" / ")}`);
+    const open = e.roadmap.filter((s) => !s.done && (ids.has(s.itemId) || s.itemId === "general"));
+    if (open.length) parts.push(`  Roadmap still open: ${open.map((s) => `${s.text} (${title(s.itemId)})`).join(" / ")}`);
+    if (parts.length) lines.push(`${when} (${e.minutes} min, ${e.mode === "coach" ? "coaching" : "mock exam"}):\n${parts.join("\n")}`);
+  }
+  return lines.join("\n").slice(0, 3_000);
+}
+
+/** Open roadmap steps from the last coaching session, for the items in this one. */
+function carriedRoadmap(learnerId: string, items: ExamItem[]): RoadmapStep[] {
+  const last = getDb()
+    .select({ roadmap: exams.roadmap })
+    .from(exams)
+    .where(and(eq(exams.learnerId, learnerId), eq(exams.mode, "coach")))
+    .orderBy(desc(exams.startedAt))
+    .limit(1)
+    .get();
+  const ids = new Set(items.map((i) => i.id));
+  return (last?.roadmap ?? []).filter((s) => !s.done && (ids.has(s.itemId) || s.itemId === "general")).slice(0, 8);
 }
 
 /** Keep the model's roadmap sane: known items only, short, at most 8 steps. */
@@ -175,7 +221,16 @@ export async function startExam(learner: Learner, opts: { itemIds: string[]; min
 
   const exam = getDb()
     .insert(exams)
-    .values({ learnerId: learner.id, mode, minutes: opts.minutes, items, currentItemId: items[0].id, startedAt: new Date() })
+    .values({
+      learnerId: learner.id,
+      mode,
+      minutes: opts.minutes,
+      items,
+      currentItemId: items[0].id,
+      startedAt: new Date(),
+      // Coaching picks up where the last coaching session's roadmap left off.
+      roadmap: mode === "coach" ? carriedRoadmap(learner.id, items) : [],
+    })
     .returning()
     .get();
   try {

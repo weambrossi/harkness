@@ -15,8 +15,17 @@ describe("visibleChars", () => {
     expect(visibleChars("abcde", 1000, { startTimes })).toBe(5);
   });
 
-  it("scales when alignment length differs from the shown text", () => {
-    const startTimes = [0, 0.5];
-    expect(visibleChars("abcdef", 100, { startTimes })).toBe(3);
+  it("scales down when the voice read a longer, normalised text", () => {
+    // 12 spoken characters for a 6-character line; 6 of them have started.
+    const startTimes = Array.from({ length: 12 }, (_, i) => i * 0.1);
+    expect(visibleChars("abcdef", 550, { startTimes })).toBe(3);
+  });
+});
+
+describe("visibleChars with streaming alignment", () => {
+  it("doesn't race ahead when only the first chunk of timings has arrived", () => {
+    const text = "x".repeat(100);
+    const firstChunk = Array.from({ length: 30 }, (_, i) => i * 0.05); // 30 chars over 1.5 s
+    expect(visibleChars(text, 1_000, { startTimes: firstChunk })).toBe(21);
   });
 });

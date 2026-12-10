@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { exams, learners, type Learner } from "@/db/schema";
 import { createDb, setDbForTests } from "@/lib/server/db";
 import { setCorpusForTests } from "@/lib/server/course/corpus";
-import { answer, cleanRoadmap, endExam, ExamError, loadExam, startExam, writeReport } from "./exams";
+import { answer, cleanRoadmap, endExam, ExamError, loadExam, priorPractice, startExam, writeReport } from "./exams";
 import { saveItems } from "./learner";
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, set: () => {}, delete: () => {} }) }));
@@ -92,5 +92,33 @@ describe("cleanRoadmap", () => {
     expect(out[0]).toEqual({ itemId: "i1", text: "Use the return scene", done: false });
     expect(out[1].itemId).toBe("general");
     expect(out).toHaveLength(8);
+  });
+});
+
+describe("memory across practice sessions", () => {
+  it("shows the next session what the last one found and carries the open roadmap over", async () => {
+    const first = await startExam(learner, { itemIds: ["i1"], minutes: 15 });
+    await answer(first, learner.id, "Shadows on a wall.");
+    db.update(exams)
+      .set({ roadmap: [{ itemId: "i1", text: "Use the return scene as evidence", done: false }, { itemId: "i1", text: "Describe the prisoners", done: true }] })
+      .where(eq(exams.id, first))
+      .run();
+    endExam(first, learner.id);
+    await writeReport(first, learner.id);
+
+    // Later, a second session on the same item.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 60_000);
+    const second = await startExam(learner, { itemIds: ["i1"], minutes: 15 });
+    vi.useRealTimers();
+    const exam = loadExam(second, learner.id)!.exam;
+
+    expect(exam.roadmap).toEqual([{ itemId: "i1", text: "Use the return scene as evidence", done: false }]);
+    const prior = priorPractice(exam);
+    expect(prior).toContain("Last session");
+    expect(prior).toContain("Plato's cave");
+    expect(prior).toContain("Roadmap still open: Use the return scene as evidence");
+    // The first session had nothing before it.
+    expect(priorPractice(loadExam(first, learner.id)!.exam)).toBe("");
   });
 });

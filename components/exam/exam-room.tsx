@@ -16,10 +16,55 @@ import { useScribe } from "./use-scribe";
 
 export type RoomTurn = { id: string; role: "examiner" | "student"; itemId: string | null; text: string; kind: string | null; coaching?: string | null };
 
-/** In Talk mode, send the answer this long after the last words were transcribed (≈3 s after you stop). */
-const SILENCE_MS = 2_000;
-/** …and start showing the "about to send" bar after this much. */
-const SILENCE_WARN_MS = 500;
+/** In Talk mode, send the answer this long after the last words were heard… */
+const SILENCE_MS = 2_500;
+/** …or sooner when the transcriber is confident you've finished your turn. */
+const QUICK_SILENCE_MS = 1_000;
+const TURN_DONE_PROBABILITY = 0.8;
+/** Start showing the "about to send" bar after this much silence. */
+const SILENCE_WARN_MS = 400;
+
+/** Words the student said that the examiner didn't: tells real barge-in from his own voice echoing into the mic. */
+function isStudentSpeech(heard: string, examinerText: string): boolean {
+  const words = heard.toLowerCase().match(/[a-z']+/g) ?? [];
+  if (words.length < 3) return false;
+  const his = new Set(examinerText.toLowerCase().match(/[a-z']+/g) ?? []);
+  const echoed = words.filter((w) => his.has(w)).length;
+  return echoed / words.length < 0.5;
+}
+
+/** Remember which examiner turns have been said aloud, per exam, across reloads. */
+function saidKey(examId: string) {
+  return `harkness:said:${examId}`;
+}
+
+/** Grows text toward its target a few characters per frame, so live captions flow instead of jumping. */
+function useSmoothText(target: string): string {
+  const [shown, setShown] = useState(target);
+  const shownRef = useRef(target);
+  useEffect(() => {
+    let raf = 0;
+    const step = () => {
+      const cur = shownRef.current;
+      let next: string;
+      if (!target.startsWith(cur)) {
+        // The transcriber revised a word: keep what still matches, then grow.
+        let i = 0;
+        while (i < cur.length && cur[i] === target[i]) i++;
+        next = target.slice(0, i);
+      } else {
+        const behind = target.length - cur.length;
+        next = target.slice(0, cur.length + Math.max(1, Math.ceil(behind / 6)));
+      }
+      shownRef.current = next;
+      setShown(next);
+      if (next !== target) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+  return shown;
+}
 
 function formatClock(ms: number) {
   const total = Math.max(0, Math.ceil(ms / 1000));
@@ -77,41 +122,65 @@ export function ExamRoom({
 
   // Dictation appends each spoken phrase to the draft.
   const speech = useScribe(useCallback((phrase: string) => setDraft((d) => (d ? `${d.trimEnd()} ${phrase}` : phrase)), []));
-  const { pause: pauseMic, resume: resumeMic } = speech;
-  const { voice, speak, stop, level } = useExaminerVoice(examId, { onStart: pauseMic, onEnd: resumeMic });
+  const { pause: pauseMic, resume: resumeMic, duck: duckMic } = speech;
+
+  // While he speaks, the mic only listens for the student talking over him (barge-in).
+  const speakingTextRef = useRef("");
+  const stopRef = useRef<() => void>(() => {});
+  const onVoiceStart = useCallback(
+    () => duckMic({ isStudent: (heard) => isStudentSpeech(heard, speakingTextRef.current), onBargeIn: () => stopRef.current() }),
+    [duckMic],
+  );
+  const { voice, speak, stop, level } = useExaminerVoice(examId, { onStart: onVoiceStart, onEnd: resumeMic });
+  useEffect(() => {
+    stopRef.current = stop;
+  }, [stop]);
 
   const lastExaminer = [...turns].reverse().find((t) => t.role === "examiner");
-  const [typingFrom, setTypingFrom] = useState<{ id: string; at: number } | null>(null);
 
-  // Turns already said aloud, so starting Talk never repeats one.
-  const saidRef = useRef(new Set<string>());
+  // Turns already said aloud (kept across reloads), so nothing a button does
+  // ever makes him repeat a question.
+  const saidRef = useRef<Set<string> | null>(null);
+  const said = useCallback(() => {
+    if (!saidRef.current) {
+      try {
+        saidRef.current = new Set(JSON.parse(localStorage.getItem(saidKey(examId)) ?? "[]") as string[]);
+      } catch {
+        saidRef.current = new Set();
+      }
+    }
+    return saidRef.current;
+  }, [examId]);
   const sayAloud = useCallback(
     (turn: RoomTurn) => {
-      saidRef.current.add(turn.id);
-      setTypingFrom({ id: turn.id, at: Date.now() });
+      const set = said();
+      set.add(turn.id);
+      try {
+        localStorage.setItem(saidKey(examId), JSON.stringify([...set].slice(-50)));
+      } catch {
+        // Private mode: remembering for this page is enough.
+      }
+      speakingTextRef.current = turn.text;
       void speak(turn.id, turn.text);
     },
-    [speak],
+    [speak, said, examId],
   );
 
-  // A new examiner turn: speak it (or just type it out). Before Talk has been
-  // started it waits, so the question appears as he says it, not twice.
-  const [shownId, setShownId] = useState<string | null>(initialTurns.length > 1 ? (lastExaminer?.id ?? null) : null);
+  // A new examiner turn: say it once. Its full text is on screen straight away
+  // so the student can read along; before Talk is started it just waits.
+  const [handledId, setHandledId] = useState<string | null>(null);
   useEffect(() => {
-    if (!lastExaminer || shownId === lastExaminer.id) return;
-    if (talk && !live) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to a new examiner turn from the server
-    setShownId(lastExaminer.id);
+    if (!lastExaminer || handledId === lastExaminer.id) return;
+    const alreadySaid = said().has(lastExaminer.id);
+    if (!alreadySaid && talk && !live) return;
+    setHandledId(lastExaminer.id);
+    if (alreadySaid) return;
     if (soundOn) sayAloud(lastExaminer);
-    else {
-      setTypingFrom({ id: lastExaminer.id, at: Date.now() });
-      if (talk) resumeMic();
-    }
-  }, [lastExaminer, shownId, soundOn, sayAloud, talk, live, resumeMic]);
-  const waitingToSay = talk && !live && lastExaminer && shownId !== lastExaminer.id ? lastExaminer.id : null;
+    else if (talk) resumeMic();
+  }, [lastExaminer, handledId, soundOn, sayAloud, said, talk, live, resumeMic]);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 250);
+    const t = setInterval(() => setNow(Date.now()), 100);
     return () => clearInterval(t);
   }, []);
 
@@ -167,8 +236,8 @@ export function ExamRoom({
     speech.setListening(true);
     // This click is the user gesture browsers need before playing audio.
     // Say the current question only if he hasn't said it yet.
-    if (lastExaminer && turns.at(-1)?.id === lastExaminer.id && !closed && !saidRef.current.has(lastExaminer.id)) {
-      setShownId(lastExaminer.id);
+    if (lastExaminer && turns.at(-1)?.id === lastExaminer.id && !closed && !said().has(lastExaminer.id)) {
+      setHandledId(lastExaminer.id);
       sayAloud(lastExaminer);
     }
   };
@@ -180,6 +249,7 @@ export function ExamRoom({
     speech.setListening(false);
   };
 
+  /** Skip: stop his voice, keep the question on screen, and listen. Never replays it. */
   const interrupt = () => {
     stop();
     resumeMic();
@@ -193,7 +263,7 @@ export function ExamRoom({
   };
 
   // Latest values for the silence timer, without restarting it every render.
-  const { lastHeard } = speech;
+  const { lastHeard, turnProbability } = speech;
   const latest = useRef({ draft, caption: speech.caption, waiting, closed, hold, speaking: voice.active, sendSpoken });
   useEffect(() => {
     latest.current = { draft, caption: speech.caption, waiting, closed, hold, speaking: voice.active, sendSpoken };
@@ -205,10 +275,11 @@ export function ExamRoom({
       if (l.waiting || l.closed || l.hold || l.speaking) return;
       const heard = lastHeard();
       if (!heard || !(l.draft.trim() || l.caption.trim())) return;
-      if (Date.now() - heard >= SILENCE_MS) l.sendSpoken();
-    }, 200);
+      const quiet = Date.now() - heard;
+      if (quiet >= SILENCE_MS || (quiet >= QUICK_SILENCE_MS && turnProbability() >= TURN_DONE_PROBABILITY)) l.sendSpoken();
+    }, 100);
     return () => clearInterval(t);
-  }, [talk, lastHeard]);
+  }, [talk, lastHeard, turnProbability]);
 
   const end = async () => {
     setEnding(true);
@@ -227,10 +298,10 @@ export function ExamRoom({
         : speech.on
           ? "listening"
           : "idle";
+  const sendAfter = turnProbability() >= TURN_DONE_PROBABILITY ? QUICK_SILENCE_MS : SILENCE_MS;
   const sendProgress =
-    talk && talkState === "listening" && hasSpoken && !hold && !speech.caption && heardAgo > SILENCE_WARN_MS
-      ? Math.min(1, (heardAgo - SILENCE_WARN_MS) / (SILENCE_MS - SILENCE_WARN_MS))
-      : 0;
+    talk && talkState === "listening" && hasSpoken && !hold && heardAgo > SILENCE_WARN_MS ? Math.min(1, (heardAgo - SILENCE_WARN_MS) / (sendAfter - SILENCE_WARN_MS)) : 0;
+  const spokenDraft = useSmoothText(talk ? `${draft}${speech.caption ? `${draft ? " " : ""}${speech.caption}` : ""}` : "");
 
   return (
     <div className="flex h-full flex-col bg-paper">
@@ -291,25 +362,21 @@ export function ExamRoom({
                 <TurnView
                   key={t.id}
                   turn={t}
-                  hidden={t.id === waitingToSay}
                   showCoaching={mode === "coach"}
-                  typing={
-                    typingFrom?.id === t.id
-                      ? {
-                          from: voice.turnId === t.id && voice.startedAt ? voice.startedAt : typingFrom.at,
-                          startTimes: voice.turnId === t.id ? voice.startTimes : undefined,
-                          waitForVoice: soundOn && voice.turnId === t.id && voice.active && !voice.startedAt && !voice.failed,
-                        }
+                  spokenChars={
+                    voice.turnId === t.id && voice.active
+                      ? voice.startedAt
+                        ? visibleChars(t.text, now - voice.startedAt, { startTimes: voice.startTimes })
+                        : 0
                       : null
                   }
                   speaking={voice.turnId === t.id && voice.speaking}
-                  now={now}
                 />
               ))}
               {talk && hasSpoken && (
                 <p className="anim-fade ml-auto max-w-[85%] whitespace-pre-wrap rounded-lg bg-panel-hover px-4 py-3 text-body">
-                  {draft}
-                  {speech.caption && <span className="text-ink-muted">{`${draft ? " " : ""}${speech.caption}`}</span>}
+                  {spokenDraft.slice(0, draft.length)}
+                  <span className="text-ink-muted">{spokenDraft.slice(draft.length)}</span>
                 </p>
               )}
               {waiting && <p className="anim-pulse text-small text-ink-muted">The examiner is thinking…</p>}
@@ -559,28 +626,26 @@ function CoachPanel({ coaching, roadmap, items, currentItemId }: { coaching: str
 
 function TurnView({
   turn,
-  hidden,
   showCoaching,
-  typing,
+  spokenChars,
   speaking,
-  now,
 }: {
   turn: RoomTurn;
-  /** Not said yet: waiting for Start talking. */
-  hidden?: boolean;
   showCoaching: boolean;
-  typing: { from: number; startTimes?: number[]; waitForVoice: boolean } | null;
+  /** While he's saying this turn: how many characters he has said so far (null = not being said). */
+  spokenChars: number | null;
   speaking: boolean;
-  now: number;
 }) {
   if (turn.role === "student") {
     return <p className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-lg bg-panel-hover px-4 py-3 text-body">{turn.text}</p>;
   }
-  if (hidden) {
-    return <p className="text-small text-ink-muted">The examiner is ready. Press Start talking and he&apos;ll ask his first question.</p>;
+  // The whole question is there to read; the part he has said is darker, to follow along. Whole words only.
+  let said = turn.text.length;
+  if (spokenChars != null) {
+    said = Math.min(turn.text.length, spokenChars);
+    const space = turn.text.indexOf(" ", said);
+    if (said > 0) said = space === -1 ? turn.text.length : space;
   }
-  let shown = turn.text.length;
-  if (typing && !prefersReducedMotion()) shown = typing.waitForVoice ? 0 : visibleChars(turn.text, now - typing.from, { startTimes: typing.startTimes });
   return (
     <>
       {/* On narrow screens there's no side panel, so coaching stays inline. */}
@@ -594,9 +659,9 @@ function TurnView({
         <p className="flex items-center gap-2 text-small font-medium text-ink-muted">
           Examiner {speaking && <Volume2 size={12} strokeWidth={1.5} className="anim-pulse" aria-label="speaking" />}
         </p>
-        <p className="text-h3 font-normal leading-snug text-ink">
-          {turn.text.slice(0, shown)}
-          <span className="text-transparent">{turn.text.slice(shown)}</span>
+        <p className="text-h3 font-normal leading-snug">
+          <span className="text-ink">{turn.text.slice(0, said)}</span>
+          <span className="text-ink-faint transition-colors">{turn.text.slice(said)}</span>
         </p>
       </div>
     </>
