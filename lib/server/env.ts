@@ -11,17 +11,8 @@ const EnvSchema = z.object({
   MODEL_STRONG: z.string().optional(),
   MODEL_FAST: z.string().optional(),
   MODEL_VISION: z.string().optional(),
+  MODEL_TRANSCRIBE: z.string().optional(),
   AI_MOCK: z.string().optional(),
-  /** Shared with the class. Unset = no passcode (local use only). */
-  CLASS_PASSCODE: z.string().optional(),
-  /** Signs the student cookie. Required when CLASS_PASSCODE is set. */
-  SESSION_SECRET: z.string().optional(),
-  /** ElevenLabs voice for the examiner. Unset = text only. */
-  EXAMINER_VOICE_ID: z.string().optional(),
-  COURSE_CORPUS: z.string().optional(),
-  DATA_DIR: z.string().optional(),
-  MAX_EXAMS_PER_STUDENT_PER_DAY: z.coerce.number().int().positive().optional(),
-  MAX_EXAMS_PER_DAY: z.coerce.number().int().positive().optional(),
 });
 
 type Env = z.infer<typeof EnvSchema>;
@@ -35,7 +26,7 @@ function env(): Env {
 
 export class MissingEnvError extends Error {
   constructor(public readonly variable: string) {
-    super(`${variable} is not set. Add it to .env.local (see .env.example) and restart the server.`);
+    super(`${variable} is not set. Add it to .env.local (see .env.example) and restart the dev server.`);
     this.name = "MissingEnvError";
   }
 }
@@ -55,15 +46,11 @@ export const modelOverrides = () => ({
   vision: env().MODEL_VISION?.trim() || undefined,
 });
 
+/** Whisper on OpenRouter transcribes the Teacher's voice. */
+export const transcribeModel = () => env().MODEL_TRANSCRIBE?.trim() || "openai/whisper-large-v3-turbo";
+
+/** True when students can speak (an ElevenLabs key is configured). */
+export const voicesEnabled = () => Boolean(env().ELEVENLABS_API_KEY?.trim());
+
 /** AI_MOCK=1 returns fixtures instead of calling OpenRouter (tests, offline UI work). */
 export const aiMockEnabled = () => env().AI_MOCK === "1";
-
-export const classPasscode = () => env().CLASS_PASSCODE?.trim() || null;
-export const examinerVoiceId = () => env().EXAMINER_VOICE_ID?.trim() || null;
-export const corpusPath = () => env().COURSE_CORPUS?.trim() || "course-data/corpus.json";
-export const dataDir = () => env().DATA_DIR?.trim() || "data";
-
-export const limits = () => ({
-  examsPerStudentPerDay: env().MAX_EXAMS_PER_STUDENT_PER_DAY ?? 8,
-  examsPerDay: env().MAX_EXAMS_PER_DAY ?? 150,
-});

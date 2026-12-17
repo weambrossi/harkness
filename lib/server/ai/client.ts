@@ -10,7 +10,7 @@ export function openRouterModel(modelId: string): LanguageModel {
   provider ??= createOpenRouter({
     apiKey: openRouterKey(),
     compatibility: "strict",
-    headers: { "X-Title": "Harkness FYSM 168" },
+    headers: { "X-Title": "Harkness (local)" },
   });
   return provider.chat(modelId);
 }

@@ -1,14 +1,14 @@
 # Harkness: Design
 
-> **Clean like Notion, drawn on graph paper.**
-> The interface is calm, neutral, and quiet. A faint graph-paper page sits behind everything, a few stationery touches (highlighter strokes, sticky notes) add warmth, and the **students are the only lively thing on screen**.
+> **Plain page, pops of colour, a friendly mascot.**
+> The interface is simple: a warm off-white page with a very faint grid, white panels with big soft corners, and black pill buttons. Personality comes from **occasional pops of colour** (pastel cards, round icon chips, highlighter strokes), chunky display type, and the mascot, a little TV on a yellow tile, who lives in the sidebar header and on empty states. The **students stay the liveliest thing on screen**.
 
 ## Principles
 
-1. **Notion first.** Neutral surfaces, plain sans-serif, thin hairlines, generous whitespace. When unsure, do what Notion would do.
+1. **Simple first, then a pop.** Neutral surfaces, thin hairlines, generous whitespace; then one or two spots of colour per screen. Never colour everywhere.
 2. **Paper underneath.** Every screen sits on a faint graph-paper grid. Content lives on plain white panels on top of it.
-3. **Colour means "which classroom".** Accent colour exists to tell classrooms (and their concepts) apart, like calendars in Google Calendar. It is never decoration.
-4. **Stationery is a seasoning.** Only highlighter strokes and sticky notes, only in the places listed below.
+3. **Colour mostly means "which classroom".** Classroom colours tell classrooms (and their concepts) apart. The same palette also supplies the small decorative pops: icon chips in the sidebar and the hero highlighter.
+4. **Seasoning, not sauce.** Highlighter strokes, colour cards, icon chips and the mascot, only in the places listed below.
 5. **The class is alive. The app is calm.** Animation belongs to the students. The UI just fades.
 
 ---
@@ -51,7 +51,7 @@ body {
 ```
 
 ### Classroom palette (the only accents)
-Each classroom picks **one** colour from this fixed palette when it's created. Users can't enter a custom colour, so every option is guaranteed to look good in both themes.
+Each classroom picks **one** colour when it's created: one of these eight base swatches, or any colour from the labelled **Custom colour** control (stored as `#rrggbb`). On dark custom colours (WCAG luminance under 0.28), colour cards switch to full-strength colour with white text, and the title highlighter softens to 35% so dark ink stays readable.
 
 | Name | Hex |
 |---|---|
@@ -83,16 +83,16 @@ Outside any classroom (home, settings), the default accent is **yellow**. Text s
 
 | Role | Font | Notes |
 |---|---|---|
-| Interface (everything by default) | **Inter**, 400 / 500 / 600 | Notion-style plain sans. |
-| Display moments only | **Instrument Serif**, italic, 400 | The "handwritten notebook" accent. |
+| Interface (everything by default) | **DM Sans**, 400 / 500 / 600 | Friendly geometric sans. |
+| Headings and display | **Bricolage Grotesque**, 600 / 700, tight tracking | Chunky, characterful headlines. |
 
-Use **Instrument Serif** *only* for: the Harkness wordmark, classroom titles on the classroom page, the session score in the report, and empty-state headlines. Everything else is Inter.
+Bricolage (`font-display`) is used for the wordmark, H1/H2, the home headline, classroom titles, empty-state headlines and the session score. Everything else is DM Sans.
 
 | Style | Size / line height | Weight |
 |---|---|---|
-| Display (serif) | 40 / 44 | 400 italic |
-| H1 | 30 / 38 | 600 |
-| H2 | 20 / 28 | 600 |
+| Display | 48 / 52, −0.03em | 700 |
+| H1 | 34 / 40, −0.025em | 700 |
+| H2 | 21 / 28, −0.015em | 600 |
 | H3 | 16 / 24 | 600 |
 | Body | 15 / 24 | 400 |
 | Small | 13 / 20 | 400 |
@@ -104,19 +104,24 @@ Use **Instrument Serif** *only* for: the Harkness wordmark, classroom titles on 
 
 | | Value |
 |---|---|
-| Interface corners | **6px** (inputs, buttons, panels), 8px for large panels |
+| Corners | `sm` 6px, `md` **12px** (inputs, rows), `lg` **20px** (panels, cards). Buttons, tabs, nav items and chips are **pills** (fully round). |
 | Borders | **1px `--line`**. No heavy outlines in the interface. |
 | Shadows | None by default. Popovers and menus only: `0 4px 16px rgb(0 0 0 / .08)` (dark: `/ .4`). |
 | Spacing | 4px base scale: 4, 8, 12, 16, 24, 32, 48, 64 |
 | Icons | **Lucide**, 16px / 1.5 stroke, `--ink-muted` |
 
-### Cut-paper look (sticky notes only)
-Sticky notes break the Notion rules on purpose, so they read as stationery on the page:
-- **2px** corners (cut paper, not rounded)
-- fill = classroom colour, text = `#1B2233` in both themes
-- tiny random tilt of **−1.5° to +1.5°**, consistent per card (seeded by its ID)
-- soft "lifted paper" shadow: `0 1px 0 rgb(0 0 0 / .06), 0 6px 12px -6px rgb(0 0 0 / .18)`
-- on hover the card straightens to 0° and lifts slightly
+### Colour cards (`StickyNote`)
+Soft pastel tiles, like a colourful course dashboard:
+- **20px** corners, no border, no resting shadow
+- fill = a **45% tint** of the classroom colour over the panel (full colour in dark mode), text = `#1B2233` in both themes
+- on hover the card lifts 3px with a soft shadow and leans by its seeded tilt (−1.5° to +1.5°)
+- on the home grid each card has a round white arrow chip that turns on hover
+
+### Icon chips
+Round 24px pops of palette colour behind a nav icon (sidebar: Home yellow, New classroom mint, Saved students pink, Settings lavender). Icon ink is `#1B2233`.
+
+### Mascot
+`components/brand/mascot.tsx`, image at `public/brand/mascot.png`. A rounded yellow tile that sits still and wiggles only when hovered directly. Used in the sidebar header next to the wordmark and on empty states. Nowhere else.
 
 ---
 
@@ -126,14 +131,15 @@ Sticky notes break the Notion rules on purpose, so they read as stationery on th
 A slightly irregular marker swipe behind text: an SVG or `background` band covering the lower ~60% of the text height, slightly wider than the text, with softly ragged ends.
 - **H1 page titles:** a stroke under the title in the classroom colour (yellow outside classrooms). Smaller headings stay plain.
 - **Secondary and text buttons:** the stroke **swipes in from left to right on hover** (~180ms).
-- **Primary buttons** stay solid ink (`--ink` fill, white text; dark: light fill, dark text), like Notion.
+- **Primary buttons** are solid ink pills (`--ink` fill, paper text) that lift 1px on hover.
+- **The home headline** highlights one word ("teaching").
 
-### Sticky notes
+### Colour cards
 Used as **choice cards**:
-- the **classroom grid** on the home page: one sticky note per classroom in its colour
+- the **classroom grid** on the home page: one card per classroom in its colour
 - the **Guided / Open mode choice** when starting a session
 
-All other cards are plain white Notion panels.
+All other cards are plain white panels. Classroom tabs are pills: the active one is solid ink.
 
 **Not used:** washi tape, margin rules, doodles, paper textures.
 

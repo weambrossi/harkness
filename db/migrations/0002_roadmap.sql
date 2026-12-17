@@ -1,1 +1,0 @@
-ALTER TABLE `exams` ADD `roadmap` text DEFAULT '[]' NOT NULL;

@@ -52,6 +52,3 @@ next-env.d.ts
 
 # eval run outputs
 /scripts/eval/out/
-
-# course corpus (copyrighted texts; built locally, shipped with deploys)
-/course-data/
