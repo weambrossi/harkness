@@ -218,7 +218,7 @@ export function ConceptEditor({
                           type="button"
                           aria-label={`Remove subtopic ${s.title}`}
                           onClick={() => run(() => deleteSubtopicAction(classroomId, s.id))}
-                          className="rounded-sm p-0.5 text-ink-faint opacity-0 hover:text-ink group-hover/sub:opacity-100 focus:opacity-100"
+                          className="rounded-sm p-0.5 text-ink-faint opacity-0 hover:text-ink group-hover/sub:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
                         >
                           <X size={12} strokeWidth={1.5} />
                         </button>
@@ -271,7 +271,7 @@ export function ConceptEditor({
                   )}
                 </div>
 
-                <div className="flex shrink-0 items-start gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
+                <div className="flex shrink-0 items-start gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
                   <button
                     type="button"
                     aria-label={`Move ${c.title} up`}

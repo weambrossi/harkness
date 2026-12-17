@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import { Bookmark, Loader2, Pencil, Plus, Sparkles, Trash2, UserPlus } from "lucide-react";
 import {
   removeStudentAction,
@@ -23,7 +23,7 @@ import type { StudentBrief } from "@/lib/students/brief";
 
 type BriefState = { status: "ready" | "stale" | "pending" | "failed" | "missing"; content: StudentBrief | null };
 type SeatedView = { id: string; settings: StudentSettings; brief: BriefState };
-type PickView = { id: string; name: string; avatar: AvatarSpec; persona: Persona; knowledgeLevel: number };
+type PickView = { id: string; name: string; avatar: AvatarSpec; persona: Persona; knowledgeLevel: number; personaNotes: string };
 
 const icon = { size: 14, strokeWidth: 1.5 } as const;
 
@@ -182,7 +182,7 @@ export function StudentsManager({
         <div className="flex flex-col gap-5">
           <section className="flex flex-col gap-2">
             <h3 className="text-label text-ink-muted">Presets</h3>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-3">
               {presets.map((p) => (
                 <PickCard key={p.id} p={p} onPick={() => act(() => seatPresetAction(classroomId, p.id))} />
               ))}
@@ -191,7 +191,7 @@ export function StudentsManager({
           {saved.length > 0 && (
             <section className="flex flex-col gap-2">
               <h3 className="text-label text-ink-muted">Your saved students</h3>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-3">
                 {saved.map((p) => (
                   <PickCard key={p.id} p={p} onPick={() => act(() => seatSavedAction(classroomId, p.id))} />
                 ))}
@@ -253,25 +253,49 @@ export function StudentsManager({
 
 function PickCard({ p, onPick }: { p: PickView; onPick: () => void }) {
   const [added, setAdded] = useState(0);
+  const [open, setOpen] = useState(false);
+  const notesId = useId();
+  const notes = p.personaNotes.trim();
   return (
-    <button
-      type="button"
-      onClick={() => {
-        onPick();
-        setAdded((n) => n + 1);
-      }}
-      className="flex items-center gap-2 rounded-md border border-line bg-panel p-2 text-left transition-colors duration-150 hover:bg-panel-hover"
-    >
-      <Avatar avatar={p.avatar} name={p.name} size={36} />
-      <span className="min-w-0">
-        <span className="block truncate font-medium">
-          {p.name}
-          {added > 0 && <span className="ml-1 text-small text-ink-muted">✓{added > 1 ? `×${added}` : ""}</span>}
+    <div className="flex flex-col rounded-md border border-line bg-panel transition-colors duration-150 has-[button:first-child:hover]:bg-panel-hover">
+      <button
+        type="button"
+        onClick={() => {
+          onPick();
+          setAdded((n) => n + 1);
+        }}
+        className="flex items-center gap-2 rounded-md p-2 text-left"
+      >
+        <Avatar avatar={p.avatar} name={p.name} size={36} />
+        <span className="min-w-0">
+          <span className="block truncate font-medium">
+            {p.name}
+            {added > 0 && <span className="ml-1 text-small text-ink-muted">✓{added > 1 ? `×${added}` : ""}</span>}
+          </span>
+          <span className="block text-small text-ink-muted">
+            {PERSONA_LABELS[p.persona]} · {levelLabel(p.knowledgeLevel)}
+          </span>
         </span>
-        <span className="block truncate text-small text-ink-muted">
-          {PERSONA_LABELS[p.persona]} · {levelLabel(p.knowledgeLevel)}
-        </span>
-      </span>
-    </button>
+      </button>
+      {notes && (
+        <div className="px-2 pb-2">
+          {open && (
+            <p id={notesId} className="mb-1 break-words text-small text-ink-muted">
+              {notes}
+            </p>
+          )}
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={open ? notesId : undefined}
+            onClick={() => setOpen((v) => !v)}
+            className="text-small font-medium text-ink underline decoration-ink-faint underline-offset-2 hover:decoration-ink"
+          >
+            {open ? "Show less" : "Read more"}
+            <span className="sr-only"> about {p.name}</span>
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

@@ -28,7 +28,7 @@ export function ClassroomHeader({ id, name }: { id: string; name: string }) {
   }
 
   return (
-    <div className="flex items-start justify-between gap-6">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
       {editing ? (
         <form
           className="flex flex-1 flex-col gap-2"
@@ -59,21 +59,37 @@ export function ClassroomHeader({ id, name }: { id: string; name: string }) {
           <FieldError>{error}</FieldError>
         </form>
       ) : (
-        <h1 className="text-display text-ink">
+        <h1 className="min-w-0 break-words text-display text-ink">
           <Highlighter>{name}</Highlighter>
         </h1>
       )}
 
       {!editing && (
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1 pt-2">
-          <Link href={`/classrooms/${id}/sessions/new`} className={buttonVariants({ variant: "primary", size: "lg" })}>
+        <div className="flex shrink-0 items-center gap-1 sm:justify-end sm:pt-2">
+          <Link
+            href={`/classrooms/${id}/sessions/new`}
+            className={buttonVariants({ variant: "primary", size: "lg", className: "max-sm:flex-1" })}
+          >
             <Play size={16} strokeWidth={2} /> Start teaching
           </Link>
-          <Button variant="text" size="sm" onClick={() => setEditing(true)}>
-            <Pencil size={14} strokeWidth={1.5} /> Rename
+          {/* Icon-only on phones (labels stay for screen readers); 44px targets. */}
+          <Button
+            variant="text"
+            size="sm"
+            onClick={() => setEditing(true)}
+            title="Rename"
+            className="max-sm:h-11 max-sm:w-11 max-sm:px-0"
+          >
+            <Pencil size={14} strokeWidth={1.5} /> <span className="max-sm:sr-only">Rename</span>
           </Button>
-          <Button variant="text" size="sm" onClick={() => setConfirmDelete(true)}>
-            <Trash2 size={14} strokeWidth={1.5} /> Delete
+          <Button
+            variant="text"
+            size="sm"
+            onClick={() => setConfirmDelete(true)}
+            title="Delete"
+            className="max-sm:h-11 max-sm:w-11 max-sm:px-0"
+          >
+            <Trash2 size={14} strokeWidth={1.5} /> <span className="max-sm:sr-only">Delete</span>
           </Button>
         </div>
       )}

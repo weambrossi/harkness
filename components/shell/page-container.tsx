@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 /** Centred content column on the graph paper (max ~960px). */
 export function PageContainer({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("mx-auto w-full max-w-[960px] px-8 py-12", className)}>{children}</div>;
+  return <div className={cn("mx-auto w-full max-w-[960px] px-5 py-8 sm:px-8 sm:py-12", className)}>{children}</div>;
 }
 
 /** Plain white panel with big soft corners. */

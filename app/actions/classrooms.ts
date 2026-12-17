@@ -1,44 +1,59 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { createClassroom, deleteClassroom, renameClassroom, ClassroomInputSchema } from "@/lib/server/classrooms";
-import { seatStudent } from "@/lib/server/students";
-import { ensureBriefs } from "@/lib/server/briefs";
-import { background } from "@/lib/server/queue";
-
-const MAX_SETUP_STUDENTS = 8;
+import {
+  createClassroom,
+  deleteClassroom,
+  findClassroomByName,
+  renameClassroom,
+  ClassroomInputSchema,
+} from "@/lib/server/classrooms";
+import { setupHiddenCookie } from "@/lib/classrooms/setup";
 
 export type FormState = { error?: string; fieldErrors?: Record<string, string> } | undefined;
 
+export type CreateClassroomResult = { id: string } | { fieldErrors: Partial<Record<"name" | "color", string>> };
+
 /**
- * Setup flow: create the classroom and seat the picked students in one go,
- * returning the id so the client can then upload material to it.
+ * Creates an empty classroom. Material and students are added afterwards from
+ * the classroom itself, in any order (see SetupChecklist).
  */
-export async function setupClassroomAction(input: {
-  name: string;
-  color: string;
-  students: { source: "preset" | "saved"; id: string }[];
-}): Promise<{ id: string } | { fieldErrors: Record<string, string> }> {
-  const parsed = ClassroomInputSchema.safeParse({ name: input.name, color: input.color });
+export async function createClassroomAction(input: { name: string; color: string }): Promise<CreateClassroomResult> {
+  const parsed = ClassroomInputSchema.safeParse(input);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0])] ??= issue.message;
+    const fieldErrors: Partial<Record<"name" | "color", string>> = {};
+    for (const issue of parsed.error.issues) {
+      const key = issue.path[0] === "color" ? "color" : "name";
+      fieldErrors[key] ??= issue.message;
+    }
     return { fieldErrors };
   }
-  const classroom = createClassroom(parsed.data);
-  for (const s of input.students.slice(0, MAX_SETUP_STUDENTS)) {
-    seatStudent(classroom.id, { source: s.source, sourceId: s.id });
+  if (findClassroomByName(parsed.data.name)) {
+    return { fieldErrors: { name: `You already have a classroom called “${parsed.data.name}”. Try adding a period or year.` } };
   }
-  if (input.students.length) background("briefs", () => ensureBriefs(classroom.id));
+  const classroom = createClassroom(parsed.data);
   revalidatePath("/", "layout");
   return { id: classroom.id };
+}
+
+/** Hides the setup checklist for one classroom (remembered in a cookie). */
+export async function hideSetupChecklistAction(classroomId: string) {
+  (await cookies()).set(setupHiddenCookie(classroomId), "1", {
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+    sameSite: "lax",
+  });
+  revalidatePath(`/classrooms/${classroomId}`, "layout");
 }
 
 export async function renameClassroomAction(id: string, name: string): Promise<FormState> {
   const parsed = ClassroomInputSchema.shape.name.safeParse(name);
   if (!parsed.success) return { error: z.prettifyError(parsed.error) };
+  const existing = findClassroomByName(parsed.data);
+  if (existing && existing.id !== id) return { error: `You already have a classroom called “${parsed.data}”.` };
   renameClassroom(id, parsed.data);
   revalidatePath("/", "layout");
   return {};

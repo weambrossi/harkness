@@ -51,7 +51,7 @@ body {
 ```
 
 ### Classroom palette (the only accents)
-Each classroom picks **one** colour when it's created: one of these eight base swatches, or any custom colour from the **+** swatch (stored as `#rrggbb`). On dark custom colours (WCAG luminance under 0.28), colour cards and the welcome banner switch to full-strength colour with white text, and the title highlighter softens to 35% so dark ink stays readable.
+Each classroom picks **one** colour when it's created: one of these eight base swatches, or any colour from the labelled **Custom colour** control (stored as `#rrggbb`). On dark custom colours (WCAG luminance under 0.28), colour cards switch to full-strength colour with white text, and the title highlighter softens to 35% so dark ink stays readable.
 
 | Name | Hex |
 |---|---|

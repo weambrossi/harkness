@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Plus } from "lucide-react";
+import { useId } from "react";
+import { Check, Pipette } from "lucide-react";
 import {
   CLASSROOM_COLOR_NAMES,
   colorHex,
@@ -11,74 +12,106 @@ import {
 } from "@/lib/palette";
 import { cn } from "@/lib/utils";
 
-const swatch =
-  "flex h-10 w-10 items-center justify-center rounded-full border border-black/10 transition-transform duration-150 hover:scale-105 peer-checked:ring-2 peer-checked:ring-ink peer-checked:ring-offset-2 peer-checked:ring-offset-panel peer-focus-visible:ring-2 peer-focus-visible:ring-focus peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-panel";
-
-/** Eight base swatches plus a custom colour (native colour input). */
+/**
+ * Classroom colour: eight palette swatches (native radios) plus a labelled
+ * "Custom colour" control backed by the native colour input.
+ * Selection is shown by a check mark and ring, and named in text, never by colour alone.
+ */
 export function ColorPicker({
   name,
   value,
   onChange,
+  disabled,
+  error,
 }: {
   name: string;
   value: ClassroomColor;
   onChange: (c: ClassroomColor) => void;
+  disabled?: boolean;
+  error?: string;
 }) {
+  const id = useId();
   const custom = isHexColor(value);
+  const errorId = `${id}-error`;
 
   return (
-    <div role="radiogroup" aria-label="Classroom colour" className="flex flex-wrap items-center gap-2.5">
-      {CLASSROOM_COLOR_NAMES.map((c) => (
-        <label key={c} className="cursor-pointer" title={colorLabel(c)}>
-          <input
-            type="radio"
-            name={name}
-            value={c}
-            checked={value === c}
-            onChange={() => onChange(c)}
-            className="peer sr-only"
-          />
-          <span className={swatch} style={{ background: colorHex(c) }}>
-            {value === c && <Check size={16} strokeWidth={2.5} className="text-sticky-ink" />}
-            <span className="sr-only">{colorLabel(c)}</span>
-          </span>
-        </label>
-      ))}
+    <fieldset disabled={disabled} aria-describedby={error ? errorId : undefined} className="min-w-0">
+      <legend className="mb-2 text-label text-ink-muted">Colour</legend>
 
-      {/* Custom: a hidden radio carries the value; the colour input picks it. */}
-      <label className="relative cursor-pointer" title="Custom colour">
-        <input
-          type="radio"
-          name={name}
-          value={custom ? value : ""}
-          checked={custom}
-          onChange={() => {}}
-          className="peer sr-only"
-          tabIndex={-1}
-          aria-hidden
-        />
-        <span
-          aria-hidden
-          className={cn(swatch, !custom && "border-dashed border-ink-faint bg-panel")}
-          style={custom ? { background: value } : { backgroundImage: "conic-gradient(#ff94c2, #ffe45c, #9fe8c8, #8ec5ff, #c6a8ff, #ff94c2)" }}
-        >
-          {custom ? (
-            <Check size={16} strokeWidth={2.5} className={needsLightInk(value) ? "text-white" : "text-sticky-ink"} />
-          ) : (
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-panel">
-              <Plus size={14} strokeWidth={2.5} className="text-ink" />
-            </span>
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
+        {CLASSROOM_COLOR_NAMES.map((c) => {
+          const selected = value === c;
+          return (
+            <label
+              key={c}
+              className={cn("group flex h-11 w-11 items-center justify-center", disabled ? "cursor-not-allowed" : "cursor-pointer")}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={c}
+                checked={selected}
+                onChange={() => onChange(c)}
+                className="peer sr-only"
+              />
+              <span
+                className={cn(
+                  "flex h-9 w-9 items-center justify-center rounded-full border border-black/15 transition-transform duration-150",
+                  "group-hover:scale-110 peer-disabled:opacity-50 peer-disabled:group-hover:scale-100",
+                  "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-[5px] peer-focus-visible:outline-focus",
+                  selected && "ring-2 ring-ink ring-offset-2 ring-offset-panel",
+                )}
+                style={{ background: colorHex(c) }}
+              >
+                {selected && <Check size={18} strokeWidth={3} className="text-sticky-ink" aria-hidden />}
+              </span>
+              <span className="sr-only">{colorLabel(c)}</span>
+            </label>
+          );
+        })}
+
+        {/* Custom: the native colour input sits over a labelled pill. */}
+        <label
+          className={cn(
+            "relative ml-1 inline-flex h-11 items-center gap-2 rounded-full border px-2 pr-3.5 text-small font-medium text-ink transition-colors duration-150",
+            "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus",
+            custom ? "border-ink" : "border-line hover:border-ink-faint",
+            disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
           )}
-        </span>
-        <input
-          type="color"
-          aria-label={custom ? `Custom colour, ${value}` : "Pick a custom colour"}
-          value={custom ? value : "#3a7bd5"}
-          onChange={(e) => onChange(e.target.value.toLowerCase() as ClassroomColor)}
-          className="absolute inset-0 h-full w-full cursor-pointer rounded-full opacity-0"
-        />
-      </label>
-      {custom && <span className="font-mono text-small text-ink-muted">{value.toUpperCase()}</span>}
-    </div>
+        >
+          <span
+            aria-hidden
+            className={cn(
+              "flex h-7 w-7 items-center justify-center rounded-full border",
+              custom ? "border-black/15" : "border-dashed border-ink-faint",
+            )}
+            style={custom ? { background: value } : undefined}
+          >
+            {custom ? (
+              <Check size={16} strokeWidth={3} className={needsLightInk(value) ? "text-white" : "text-sticky-ink"} />
+            ) : (
+              <Pipette size={14} strokeWidth={1.75} className="text-ink-muted" />
+            )}
+          </span>
+          Custom colour
+          <input
+            type="color"
+            value={custom ? value : "#3a7bd5"}
+            onChange={(e) => onChange(e.target.value.toLowerCase() as ClassroomColor)}
+            className="absolute inset-0 h-full w-full cursor-pointer rounded-full opacity-0 disabled:cursor-not-allowed"
+          />
+        </label>
+      </div>
+
+      <p className="mt-1 text-small text-ink-muted" aria-live="polite">
+        Selected: <span className="text-ink">{colorLabel(value)}</span>
+      </p>
+
+      {error && (
+        <p id={errorId} className="mt-2 text-small text-danger">
+          {error}
+        </p>
+      )}
+    </fieldset>
   );
 }

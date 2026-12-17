@@ -12,7 +12,7 @@ export default function HomePage() {
 
   return (
     <PageContainer>
-      <div className="mb-10 flex items-end justify-between gap-6">
+      <div className="mb-8 flex flex-col gap-5 sm:mb-10 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
         <div>
           <h1 className="text-display text-ink">
             What are we <Highlighter>teaching</Highlighter> today?
@@ -48,7 +48,7 @@ export default function HomePage() {
                 href={`/classrooms/${c.id}`}
                 seed={c.id}
                 color={colorHex(c.color)}
-                className="group flex aspect-[4/3] flex-col justify-between"
+                className="group flex aspect-[2/1] flex-col justify-between sm:aspect-[4/3]"
               >
                 <span
                   aria-hidden

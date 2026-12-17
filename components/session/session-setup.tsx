@@ -64,7 +64,7 @@ export function SessionSetup({
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-3">
         <h2 className="text-label text-ink-muted">Mode</h2>
-        <div className="grid grid-cols-2 gap-6" role="radiogroup" aria-label="Mode">
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-6" role="radiogroup" aria-label="Mode">
           {(
             [
               { value: "guided", title: "Guided", Icon: BookOpen, body: "Walk through the concepts you pick, one at a time, like a study guide." },

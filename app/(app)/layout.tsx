@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export default function AppLayout({ children }: LayoutProps<"/">) {
   const classrooms = listClassrooms().map(({ id, name, color }) => ({ id, name, color }));
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen flex-col md:flex-row">
       <Sidebar classrooms={classrooms} />
       <main className="min-w-0 flex-1">{children}</main>
     </div>

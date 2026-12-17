@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { classrooms } from "@/db/schema";
 import { getDb, type Db } from "@/lib/server/db";
@@ -23,6 +23,15 @@ export function listClassrooms(db: Db = getDb()) {
 
 export function getClassroom(id: string, db: Db = getDb()) {
   return db.select().from(classrooms).where(eq(classrooms.id, id)).get();
+}
+
+/** Case-insensitive name lookup, used to stop two classrooms sharing a name. */
+export function findClassroomByName(name: string, db: Db = getDb()) {
+  return db
+    .select()
+    .from(classrooms)
+    .where(sql`lower(${classrooms.name}) = lower(${name.trim()})`)
+    .get();
 }
 
 export function createClassroom(input: z.input<typeof ClassroomInputSchema>, db: Db = getDb()) {

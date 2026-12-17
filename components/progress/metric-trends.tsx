@@ -119,7 +119,14 @@ export function MetricTrends({ trends }: { trends: Record<Metric, TrendPoint[]> 
           </table>
         </Panel>
       ) : (
-        <Panel className={cn("grid grid-cols-2 divide-line [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+2)]:border-b [&>*]:border-line")}>
+        <Panel
+          className={cn(
+            "grid [&>*]:border-line",
+            // Phones: one column, a line between each. Wider: the 2 × 2 grid.
+            "max-sm:[&>*:not(:last-child)]:border-b",
+            "sm:grid-cols-2 sm:[&>*:nth-child(odd)]:border-r sm:[&>*:nth-child(-n+2)]:border-b",
+          )}
+        >
           {METRICS.map((m) => (
             <Sparkline key={m} metric={m} points={trends[m]} />
           ))}

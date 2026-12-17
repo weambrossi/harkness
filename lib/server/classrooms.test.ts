@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDb } from "./db";
-import { createClassroom, deleteClassroom, getClassroom, listClassrooms, renameClassroom } from "./classrooms";
+import { createClassroom, deleteClassroom, findClassroomByName, getClassroom, listClassrooms, renameClassroom } from "./classrooms";
 
 describe("classrooms", () => {
   it("creates, renames, lists, and deletes", async () => {
@@ -26,5 +26,12 @@ describe("classrooms", () => {
   it("accepts custom hex colours and stores them lowercased", () => {
     const db = createDb(":memory:");
     expect(createClassroom({ name: "Bio", color: "#3A7BD5" }, db).color).toBe("#3a7bd5");
+  });
+
+  it("finds a classroom by name regardless of case and surrounding spaces", () => {
+    const db = createDb(":memory:");
+    const c = createClassroom({ name: "Period 2 Biology", color: "mint" }, db);
+    expect(findClassroomByName("  period 2 BIOLOGY ", db)?.id).toBe(c.id);
+    expect(findClassroomByName("Period 3 Biology", db)).toBeUndefined();
   });
 });

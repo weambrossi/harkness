@@ -38,8 +38,8 @@ export default async function StudentsPage({
           };
         })(),
       }))}
-      presets={listPresets().map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, persona: p.persona, knowledgeLevel: p.knowledgeLevel }))}
-      saved={listSavedStudents().map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, persona: p.persona, knowledgeLevel: p.knowledgeLevel }))}
+      presets={listPresets().map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, persona: p.persona, knowledgeLevel: p.knowledgeLevel, personaNotes: p.personaNotes }))}
+      saved={listSavedStudents().map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, persona: p.persona, knowledgeLevel: p.knowledgeLevel, personaNotes: p.personaNotes }))}
       debug={debug === "1"}
     />
   );
