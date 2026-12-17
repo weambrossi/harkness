@@ -1,49 +1,70 @@
 import Link from "next/link";
 import { Home, Plus, Settings, Users } from "lucide-react";
 import { NavLink } from "./nav-link";
+import { Mascot } from "@/components/brand/mascot";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { colorHex, type ClassroomColor } from "@/lib/palette";
 
 export type SidebarClassroom = { id: string; name: string; color: ClassroomColor };
 
-const icon = { size: 16, strokeWidth: 1.5 } as const;
+const icon = { size: 15, strokeWidth: 2 } as const;
 
-/** Notion-style left sidebar (docs/DESIGN.md "App shell"). */
+/** A round pop of colour behind a nav icon. */
+function Chip({ color, children }: { color: string; children: React.ReactNode }) {
+  return (
+    <span className="chip h-6 w-6" style={{ "--chip": color } as React.CSSProperties}>
+      {children}
+    </span>
+  );
+}
+
+/** Left sidebar (docs/DESIGN.md "App shell"). */
 export function Sidebar({ classrooms }: { classrooms: SidebarClassroom[] }) {
   return (
     <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-line bg-panel">
-      <div className="px-4 pb-4 pt-5">
-        <Link href="/" className="font-serif text-[28px] italic leading-none text-ink">
-          Harkness
+      <div className="px-4 pb-5 pt-5">
+        <Link href="/" className="flex items-center gap-2.5 text-ink" aria-label="Harkness home">
+          <Mascot size={40} />
+          <span className="font-display text-[24px] font-bold leading-none tracking-[-0.03em]">Harkness</span>
         </Link>
       </div>
 
       <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2">
         <NavLink href="/" exact>
-          <Home {...icon} /> Home
+          <Chip color="var(--pop-yellow)">
+            <Home {...icon} />
+          </Chip>
+          Home
         </NavLink>
 
         <div className="px-2 pb-1 pt-5 text-label text-ink-muted">Classrooms</div>
         {classrooms.map((c) => (
           <NavLink key={c.id} href={`/classrooms/${c.id}`}>
-            <span
-              aria-hidden
-              className="h-3.5 w-1.5 shrink-0 rounded-[2px]"
-              style={{ background: colorHex(c.color) }}
-            />
+            <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center">
+              <span className="h-3 w-3 rounded-full" style={{ background: colorHex(c.color) }} />
+            </span>
             <span className="truncate">{c.name}</span>
           </NavLink>
         ))}
         <NavLink href="/classrooms/new">
-          <Plus {...icon} /> New classroom
+          <Chip color="var(--pop-mint)">
+            <Plus {...icon} />
+          </Chip>
+          New classroom
         </NavLink>
 
         <div className="mt-5 flex flex-col gap-0.5">
           <NavLink href="/students">
-            <Users {...icon} /> Saved students
+            <Chip color="var(--pop-pink)">
+              <Users {...icon} />
+            </Chip>
+            Saved students
           </NavLink>
           <NavLink href="/settings">
-            <Settings {...icon} /> Settings
+            <Chip color="var(--pop-lavender)">
+              <Settings {...icon} />
+            </Chip>
+            Settings
           </NavLink>
         </div>
       </nav>

@@ -7,7 +7,7 @@
 /* ───────────── Tokens (docs/DESIGN.md "Colour") ───────────── */
 
 :root {
-  --paper: #fbfaf7;
+  --paper: #f7f5f0;
   --panel: #ffffff;
   --panel-hover: #f7f6f3;
   --ink: #1b2233;
@@ -19,8 +19,8 @@
 
   /* Graph paper */
   --grid: 47 86 196;
-  --grid-minor: 0.05;
-  --grid-major: 0.09;
+  --grid-minor: 0.035;
+  --grid-major: 0.06;
 
   /* Popover shadow */
   --shadow-pop: 0 4px 16px rgb(0 0 0 / 0.08);
@@ -30,8 +30,19 @@
   /* Highlighter strokes are full strength in light mode. */
   --hl-opacity: 1;
 
-  /* Ink used on sticky notes in both themes */
+  /* Ink used on colour cards in both themes */
   --sticky-ink: #1b2233;
+
+  /* Pops of colour (the classroom palette): icon chips, badges, accents. */
+  --pop-yellow: #ffe45c;
+  --pop-pink: #ff94c2;
+  --pop-blue: #8ec5ff;
+  --pop-mint: #9fe8c8;
+  --pop-orange: #ffb070;
+  --pop-lavender: #c6a8ff;
+
+  /* Colour cards are a soft tint of their colour (100% in dark mode). */
+  --tint: 45%;
 
   color-scheme: light;
 }
@@ -52,6 +63,7 @@
     --grid-major: 0.05;
     --shadow-pop: 0 4px 16px rgb(0 0 0 / 0.4);
     --hl-opacity: 0.35;
+    --tint: 100%;
     color-scheme: dark;
   }
 }
@@ -71,6 +83,7 @@
   --grid-major: 0.05;
   --shadow-pop: 0 4px 16px rgb(0 0 0 / 0.4);
   --hl-opacity: 0.35;
+  --tint: 100%;
   color-scheme: dark;
 }
 
@@ -87,34 +100,45 @@
   --color-danger: var(--danger);
   --color-accent: var(--accent);
   --color-sticky-ink: var(--sticky-ink);
+  --color-pop-yellow: var(--pop-yellow);
+  --color-pop-pink: var(--pop-pink);
+  --color-pop-blue: var(--pop-blue);
+  --color-pop-mint: var(--pop-mint);
+  --color-pop-orange: var(--pop-orange);
+  --color-pop-lavender: var(--pop-lavender);
 
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
 
-  --radius-sm: 2px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
 
   --shadow-pop: var(--shadow-pop);
 }
 
 /* Type scale (docs/DESIGN.md "Typography") */
 @utility text-display {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-weight: 400;
-  font-size: 40px;
-  line-height: 44px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 48px;
+  line-height: 52px;
+  letter-spacing: -0.03em;
 }
 @utility text-h1 {
-  font-size: 30px;
-  line-height: 38px;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 34px;
+  line-height: 40px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
 }
 @utility text-h2 {
-  font-size: 20px;
+  font-family: var(--font-display);
+  font-size: 21px;
   line-height: 28px;
   font-weight: 600;
+  letter-spacing: -0.015em;
 }
 @utility text-h3 {
   font-size: 16px;
@@ -213,32 +237,51 @@ body {
   --hl-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'><path d='M2 3 C 20 1, 60 2, 98 1 L 99 6 L 97 11 L 100 16 L 97 19 C 60 18, 30 20, 3 18 L 0 13 L 2 9 L 0 5 Z' fill='black'/></svg>");
 }
 
-/* Sticky notes: cut paper with a seeded tilt (--tilt set inline). */
-.sticky {
-  border-radius: 2px;
+/* Colour cards: soft pastel tiles (--card set inline to a palette hex). */
+.sticky-note {
+  border-radius: var(--radius-lg);
   color: var(--sticky-ink);
-  transform: rotate(var(--tilt, 0deg));
-  box-shadow:
-    0 1px 0 rgb(0 0 0 / 0.06),
-    0 6px 12px -6px rgb(0 0 0 / 0.18);
+  background: color-mix(in srgb, var(--card) var(--tint), var(--panel));
   transition:
-    transform 150ms ease-out,
-    box-shadow 150ms ease-out;
+    transform 180ms cubic-bezier(0.3, 1.4, 0.5, 1),
+    box-shadow 180ms ease-out;
 }
-.sticky:hover,
-.sticky:focus-visible {
-  transform: rotate(0deg) translateY(-2px);
-  box-shadow:
-    0 1px 0 rgb(0 0 0 / 0.06),
-    0 10px 18px -8px rgb(0 0 0 / 0.22);
+.sticky-note:hover,
+.sticky-note:focus-visible {
+  transform: translateY(-3px) rotate(var(--tilt, 0deg));
+  box-shadow: 0 12px 24px -14px rgb(0 0 0 / 0.28);
+}
+
+/* Icon chip: a small round pop of colour behind an icon. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 999px;
+  color: var(--sticky-ink);
+  background: var(--chip, var(--pop-yellow));
+}
+
+/* Mascot: sits still; a quick wiggle only when you hover it. */
+@keyframes mascot-wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-8deg); }
+  75% { transform: rotate(8deg); }
+}
+.mascot:hover {
+  animation: mascot-wiggle 420ms ease-in-out 2;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hl-swipe::before {
     transition: none;
   }
-  .sticky {
+  .sticky-note {
     transition: none;
+  }
+  .mascot {
+    animation: none !important;
   }
   *,
   *::before,

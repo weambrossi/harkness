@@ -63,7 +63,7 @@ export default async function SessionsPage({ params }: PageProps<"/classrooms/[c
                     {STATUS[s.status] && ` · ${STATUS[s.status]}`}
                   </p>
                 </div>
-                {overall != null && <span className="font-serif text-h2 italic">{overall}</span>}
+                {overall != null && <span className="text-h2">{overall}</span>}
               </Link>
             );
           })}

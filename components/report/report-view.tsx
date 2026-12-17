@@ -72,7 +72,7 @@ export function ReportView({ data }: { data: ReportData }) {
           {data.mode === "guided" ? "Guided" : "Open"} · {data.timerMinutes} min · {date}
         </p>
         <div className="flex items-end gap-4">
-          <p className="font-serif text-[96px] italic leading-none">
+          <p className="font-display text-[96px] font-bold leading-none tracking-[-0.04em]">
             <Highlighter>{data.overall}</Highlighter>
           </p>
           <p className="pb-3 text-body text-ink-muted">out of 100</p>

@@ -3,14 +3,14 @@ import { seededTilt } from "@/lib/seededTilt";
 import { cn } from "@/lib/utils";
 
 type StickyNoteProps<T extends ElementType> = {
-  /** Seeds the tilt so the same note always leans the same way. */
+  /** Seeds the hover tilt so the same card always leans the same way. */
   seed: string;
-  /** Fill colour: a classroom palette hex. */
+  /** Card colour: a classroom palette hex (shown as a soft tint). */
   color: string;
   as?: T;
 } & Omit<ComponentPropsWithoutRef<T>, "as" | "color">;
 
-/** Cut-paper choice card (docs/DESIGN.md "Cut-paper look"). */
+/** Soft colour card for choices (docs/DESIGN.md "Colour cards"). */
 export function StickyNote<T extends ElementType = "div">({
   seed,
   color,
@@ -22,8 +22,8 @@ export function StickyNote<T extends ElementType = "div">({
   const Component = (as ?? "div") as ElementType;
   return (
     <Component
-      className={cn("sticky block p-4", className)}
-      style={{ background: color, "--tilt": `${seededTilt(seed)}deg`, ...style }}
+      className={cn("sticky-note block p-5", className)}
+      style={{ "--card": color, "--tilt": `${seededTilt(seed)}deg`, ...style }}
       {...rest}
     />
   );
