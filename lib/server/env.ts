@@ -11,6 +11,7 @@ const EnvSchema = z.object({
   MODEL_STRONG: z.string().optional(),
   MODEL_FAST: z.string().optional(),
   MODEL_VISION: z.string().optional(),
+  MODEL_TRANSCRIBE: z.string().optional(),
   AI_MOCK: z.string().optional(),
 });
 
@@ -44,6 +45,12 @@ export const modelOverrides = () => ({
   fast: env().MODEL_FAST?.trim() || undefined,
   vision: env().MODEL_VISION?.trim() || undefined,
 });
+
+/** Whisper on OpenRouter transcribes the Teacher's voice. */
+export const transcribeModel = () => env().MODEL_TRANSCRIBE?.trim() || "openai/whisper-large-v3-turbo";
+
+/** True when students can speak (an ElevenLabs key is configured). */
+export const voicesEnabled = () => Boolean(env().ELEVENLABS_API_KEY?.trim());
 
 /** AI_MOCK=1 returns fixtures instead of calling OpenRouter (tests, offline UI work). */
 export const aiMockEnabled = () => env().AI_MOCK === "1";

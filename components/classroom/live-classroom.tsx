@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, MessageSquareText, SendHorizontal, Undo2 } from "lucide-react";
+import { ArrowRight, MessageSquareText, Mic, PenLine, SendHorizontal, Undo2 } from "lucide-react";
 import { HarknessTable } from "./harkness-table";
 import { TopBar } from "./top-bar";
 import { DialogueBox } from "./dialogue-box";
@@ -11,9 +11,10 @@ import { ReviewDebug } from "./review-debug";
 import { WhiteboardPanel } from "./whiteboard-panel";
 import { OutlinePanel } from "./outline-panel";
 import { useLiveSession } from "./use-live-session";
-import { useSpeech } from "./use-speech";
+import { useSpeech, type MicStatus } from "./use-speech";
 import { useStudentVoice } from "./use-student-voice";
 import { ConfirmDialog } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import { isDeferCommand, isEndCommand, isNextConceptCommand, isNo, isYes, matchCalledName } from "@/lib/speech/nameMatcher";
 import { raisedQuestions } from "@/lib/session/machine";
 import type { SessionEvent } from "@/lib/session/types";
@@ -22,6 +23,15 @@ import type { AvatarSpec } from "@/lib/students/types";
 type LiveStudent = { id: string; name: string; avatar: AvatarSpec; hasVoice: boolean };
 
 const SOUND_KEY = "harkness-student-voices";
+
+const MIC_STATUS: Record<MicStatus, string> = {
+  off: "",
+  starting: "Starting the microphone…",
+  listening: "Listening. Just talk, and pause when you're done.",
+  hearing: "Hearing you…",
+  transcribing: "Writing down what you said…",
+  paused: "Mic paused while a student talks.",
+};
 
 export function LiveClassroom({
   sessionId,
@@ -138,7 +148,8 @@ export function LiveClassroom({
     },
     [names],
   );
-  const speech = useSpeech(onUtterance);
+  // Destructured so the meter callback ref stays separate from render values.
+  const { meter: micMeter, ...speech } = useSpeech(sessionId, onUtterance);
 
   /* ───── voice out ───── */
 
@@ -155,7 +166,7 @@ export function LiveClassroom({
 
   const voiceForThis = calledOn && voice.questionId === calledOn.id && !voice.failed && wantsVoice;
   const dialogueStart = voiceForThis ? voice.startedAt : calledOn?.calledOnAt ?? null;
-  const answering = Boolean(calledOn && (draft.trim() || (speech.caption && !voice.active)));
+  const answering = Boolean(calledOn && draft.trim());
 
   function toggleSound() {
     const next = !soundOn;
@@ -178,7 +189,7 @@ export function LiveClassroom({
   const showMoveOn = state.suggestNextSeq != null && state.suggestNextSeq !== dismissedSuggestion && nextTitle && !calledOn;
 
   return (
-    <div className="flex h-screen flex-col" style={{ "--accent": classroom.color } as React.CSSProperties}>
+    <div className="flex h-dvh flex-col" style={{ "--accent": classroom.color } as React.CSSProperties}>
       <TopBar
         classroom={classroom}
         mode={state.mode}
@@ -189,14 +200,13 @@ export function LiveClassroom({
         remainingMs={live.remainingMs}
         timerZero={state.timerZero}
         onEnd={() => setConfirmEnd(true)}
-        mic={{ supported: speech.supported, on: speech.on, toggle: speech.toggle }}
         sound={students.some((s) => s.hasVoice) ? { on: soundOn, toggle: toggleSound } : undefined}
       />
 
       <main className="relative flex min-h-0 flex-1 flex-col">
         {outline && <OutlinePanel text={outline} />}
 
-        <div className="flex min-h-0 flex-1 items-center justify-center px-6">
+        <div className="flex min-h-0 flex-1 items-center justify-center px-3 sm:px-6">
           <HarknessTable
             className="max-h-full max-w-[1100px]"
             avatarSize={88}
@@ -206,7 +216,27 @@ export function LiveClassroom({
           />
         </div>
 
-        <div className="relative z-20 mx-auto w-full max-w-3xl px-6 pb-6">
+        <div className="relative z-20 mx-auto w-full max-w-3xl px-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-6 sm:pb-6">
+          {/* Below lg the floating Transcript button would cover the input, so it sits
+              above it instead; on phones the Whiteboard edge tab moves here too. */}
+          <div className="mb-2 flex justify-end gap-2 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setBoardOpen(true)}
+              className="flex h-10 items-center gap-2 rounded-md sm:hidden border border-line bg-panel px-3 text-small shadow-pop hover:bg-panel-hover"
+            >
+              <PenLine size={14} strokeWidth={1.5} /> Whiteboard
+            </button>
+            <button
+              type="button"
+              onClick={() => setTranscriptOpen(true)}
+              className="flex h-10 items-center gap-2 rounded-md border border-line bg-panel px-3 text-small shadow-pop hover:bg-panel-hover"
+              aria-label="Open transcript"
+            >
+              <MessageSquareText size={14} strokeWidth={1.5} />
+              {askedCount > 0 ? `${askedCount} question${askedCount === 1 ? "" : "s"}` : "Transcript"}
+            </button>
+          </div>
           {calledOn && calledStudent && !answering && (
             <div className="mb-3">
               <DialogueBox
@@ -255,9 +285,13 @@ export function LiveClassroom({
             </div>
           )}
 
-          {speech.caption ? (
-            <p className="mb-2 line-clamp-2 px-1 text-body text-ink" aria-live="polite">
-              {speech.caption}
+          {speech.on ? (
+            <p className="mb-2 flex items-center gap-2 px-1 text-small text-ink-muted">
+              <span
+                aria-hidden
+                className={cn("h-2 w-2 shrink-0 rounded-full", speech.status === "hearing" ? "bg-[var(--accent)]" : "bg-ink-faint")}
+              />
+              {MIC_STATUS[speech.status]}
             </p>
           ) : (
             !calledOn &&
@@ -276,6 +310,25 @@ export function LiveClassroom({
             }}
             className="flex items-end gap-2 rounded-lg border border-line bg-panel p-2 shadow-pop"
           >
+            {speech.supported && (
+              <button
+                type="button"
+                ref={micMeter}
+                onClick={speech.toggle}
+                disabled={state.ended}
+                aria-pressed={speech.on}
+                aria-label={speech.on ? "Stop talking (turn microphone off)" : "Talk (turn microphone on)"}
+                title={speech.on ? "Microphone on: just talk" : "Teach with your voice"}
+                className={cn(
+                  "flex h-9 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-small transition-colors duration-150 disabled:opacity-30",
+                  speech.on ? "bg-ink text-paper" : "border border-line text-ink hover:bg-panel-hover",
+                )}
+                style={speech.on ? { boxShadow: "0 0 0 calc(var(--mic-level, 0) * 6px) color-mix(in srgb, var(--accent) 60%, transparent)" } : undefined}
+              >
+                <Mic size={16} strokeWidth={1.5} />
+                {speech.on ? "Mic on" : "Talk"}
+              </button>
+            )}
             <textarea
               ref={inputRef}
               value={draft}
@@ -294,7 +347,7 @@ export function LiveClassroom({
                 calledStudent
                   ? `Answer ${calledStudent.name}…`
                   : speech.on
-                    ? "Listening… (or type here)"
+                    ? "Talk, or type here…"
                     : state.transcript.length
                       ? "Keep teaching…"
                       : "Start teaching. Explain the topic as if to a class…"
@@ -321,7 +374,7 @@ export function LiveClassroom({
         <button
           type="button"
           onClick={() => setTranscriptOpen(true)}
-          className="absolute bottom-6 right-16 z-20 flex items-center gap-2 rounded-md border border-line bg-panel px-3 py-2 text-small shadow-pop hover:bg-panel-hover"
+          className="absolute bottom-6 right-16 z-20 flex items-center gap-2 rounded-md border border-line bg-panel px-3 py-2 text-small shadow-pop hover:bg-panel-hover max-lg:hidden"
           aria-label="Open transcript"
         >
           <MessageSquareText size={14} strokeWidth={1.5} />

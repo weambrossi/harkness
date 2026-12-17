@@ -50,7 +50,7 @@ export function WhiteboardPanel({
         <button
           type="button"
           onClick={onOpen}
-          className="fixed right-0 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-2 rounded-l-md border border-r-0 border-line bg-panel px-2 py-4 text-small text-ink-muted shadow-pop hover:text-ink"
+          className="fixed right-0 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-2 rounded-l-md border border-r-0 border-line bg-panel px-2 py-4 text-small text-ink-muted shadow-pop hover:text-ink max-sm:hidden"
           aria-label="Open whiteboard"
         >
           <PenLine size={16} strokeWidth={1.5} />
@@ -64,7 +64,7 @@ export function WhiteboardPanel({
       <section
         aria-hidden={!open}
         className={cn(
-          "fixed bottom-0 right-0 top-12 z-40 flex w-[68vw] flex-col border-l border-line bg-panel shadow-pop transition-transform duration-180 ease-out",
+          "fixed bottom-0 right-0 top-12 z-40 flex w-[68vw] flex-col border-l max-sm:w-full border-line bg-panel shadow-pop transition-transform duration-180 ease-out",
           open ? "translate-x-0" : "pointer-events-none translate-x-full",
         )}
       >
@@ -88,7 +88,7 @@ export function WhiteboardPanel({
               );
             })}
           </div>
-          <button type="button" onClick={onClose} aria-label="Close whiteboard" className="rounded-md p-1 text-ink-muted hover:bg-panel-hover hover:text-ink">
+          <button type="button" onClick={onClose} aria-label="Close whiteboard" className="flex h-11 w-11 items-center justify-center rounded-md text-ink-muted hover:bg-panel-hover hover:text-ink sm:h-auto sm:w-auto sm:p-1">
             <X size={16} strokeWidth={1.5} />
           </button>
         </div>

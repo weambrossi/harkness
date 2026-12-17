@@ -6,6 +6,7 @@ import { getClassroom } from "@/lib/server/classrooms";
 import { getDb } from "@/lib/server/db";
 import { outlines } from "@/db/schema";
 import { colorHex } from "@/lib/palette";
+import { voicesEnabled } from "@/lib/server/env";
 import { LiveClassroom } from "@/components/classroom/live-classroom";
 
 export default async function LivePage({ params, searchParams }: PageProps<"/live/[sessionId]">) {
@@ -30,7 +31,8 @@ export default async function LivePage({ params, searchParams }: PageProps<"/liv
         id: s.studentId,
         name: s.snapshot.name,
         avatar: s.snapshot.avatar,
-        hasVoice: Boolean(s.snapshot.voiceId),
+        // With ElevenLabs set up, every student speaks (unpicked ones get a library voice).
+        hasVoice: voicesEnabled() || Boolean(s.snapshot.voiceId),
       }))}
       initialEvents={bundle.events}
       outline={outline}

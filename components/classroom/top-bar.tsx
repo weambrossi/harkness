@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Mic, MicOff, Volume2, VolumeX, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Volume2, VolumeX, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -22,7 +22,6 @@ export function TopBar({
   remainingMs,
   timerZero,
   onEnd,
-  mic,
   sound,
 }: {
   classroom: { name: string; color: string };
@@ -34,11 +33,10 @@ export function TopBar({
   remainingMs: number;
   timerZero: boolean;
   onEnd: () => void;
-  mic?: { supported: boolean; on: boolean; toggle: () => void };
   sound?: { on: boolean; toggle: () => void };
 }) {
   return (
-    <header className="relative z-30 flex h-12 shrink-0 items-center gap-4 border-b border-line bg-panel px-4">
+    <header className="relative z-30 flex h-12 shrink-0 items-center gap-2 border-b border-line bg-panel px-3 sm:gap-4 sm:px-4">
       <div className="flex min-w-0 items-center gap-2">
         <span aria-hidden className="h-3.5 w-1.5 shrink-0 rounded-[2px]" style={{ background: classroom.color }} />
         <span className="truncate font-medium">{classroom.name}</span>
@@ -72,7 +70,7 @@ export function TopBar({
           </button>
         </div>
       ) : (
-        <div className="flex-1 text-center text-small text-ink-muted">{mode === "open" ? "Open mode" : ""}</div>
+        <div className="flex-1 text-center text-small text-ink-muted max-sm:invisible max-sm:w-0">{mode === "open" ? "Open mode" : ""}</div>
       )}
 
       <div className="flex shrink-0 items-center gap-2">
@@ -87,25 +85,22 @@ export function TopBar({
             {sound.on ? <Volume2 size={16} strokeWidth={1.5} /> : <VolumeX size={16} strokeWidth={1.5} />}
           </button>
         )}
-        {mic?.supported && (
-          <button
-            type="button"
-            onClick={mic.toggle}
-            aria-label={mic.on ? "Turn microphone off" : "Turn microphone on"}
-            title={mic.on ? "Microphone on" : "Microphone off"}
-            className={cn("rounded-md p-1.5 hover:bg-panel-hover", mic.on ? "text-ink" : "text-ink-muted")}
-          >
-            {mic.on ? <Mic size={16} strokeWidth={1.5} /> : <MicOff size={16} strokeWidth={1.5} />}
-          </button>
-        )}
+        {/* Server and browser clocks can be a second apart on first render. */}
         <span
-          className={cn("text-body tabular-nums", timerZero ? "font-medium text-ink" : "text-ink-muted")}
+          suppressHydrationWarning
+          className={cn("whitespace-nowrap text-body tabular-nums", timerZero ? "font-medium text-ink" : "text-ink-muted")}
           aria-live={timerZero ? "polite" : "off"}
         >
-          {timerZero ? "Time's up: no new questions" : `⏱ ${formatClock(remainingMs)}`}
+          {timerZero ? (
+            <>
+              Time&apos;s up<span className="max-sm:hidden">: no new questions</span>
+            </>
+          ) : (
+            `⏱ ${formatClock(remainingMs)}`
+          )}
         </span>
         <Button variant={timerZero ? "primary" : "secondary"} size="sm" onClick={onEnd}>
-          <X size={14} strokeWidth={1.5} /> End session
+          <X size={14} strokeWidth={1.5} /> End<span className="max-sm:hidden"> session</span>
         </Button>
       </div>
     </header>
