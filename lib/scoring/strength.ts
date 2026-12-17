@@ -1,6 +1,6 @@
 /**
  * Classroom progress (SPEC §5 "Classroom progress").
- * Concept strength across sessions is open question #14; interim rule:
+ * Concept strength across sessions (SPEC §5 "Classroom progress"):
  * a recency-weighted average of each session's per-concept score (newest
  * counts most, each older session half as much), mapped to strong ≥ 70,
  * okay ≥ 45, weak below. Concepts never taught are "not taught", not weak.

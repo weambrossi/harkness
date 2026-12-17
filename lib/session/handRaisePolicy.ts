@@ -6,7 +6,7 @@
  * Pure; randomness is injected so tests are deterministic.
  */
 import { TUNING } from "./tuning";
-import type { ReviewCandidate } from "./types";
+import type { ReviewCandidate, Trigger } from "./types";
 
 export type PolicyContext = {
   timerZero: boolean;
@@ -19,15 +19,26 @@ export type PolicyContext = {
   /** Students with a pending follow-up at all (they only speak via their follow-up). */
   pendingFollowUpStudentIds: Set<string>;
   raisedCount: number;
+  /** New (non-follow-up) questions each student has raised so far this session. */
+  askedCountByStudent?: Map<string, number>;
   rng: () => number;
-  tuning?: Pick<typeof TUNING, "MAX_HANDS_UP" | "MAX_NEW_HANDS_PER_REVIEW" | "TRIGGER_WEIGHT" | "MIN_URGE">;
+  tuning?: HandTuning;
+};
+
+export type HandTuning = {
+  MAX_HANDS_UP: number;
+  MAX_NEW_HANDS_PER_REVIEW: number;
+  TRIGGER_WEIGHT: Record<Trigger, number>;
+  MIN_URGE: number;
+  /** New (non-follow-up) questions per student per session; null or missing = no cap. */
+  MAX_QUESTIONS_PER_STUDENT?: number | null;
 };
 
 export type ChosenHand = ReviewCandidate & { probability: number };
 
 export function chooseHands(candidates: ReviewCandidate[], ctx: PolicyContext): ChosenHand[] {
-  const t = ctx.tuning ?? TUNING;
-  if (ctx.timerZero) return [];
+  const t: HandTuning = ctx.tuning ?? TUNING;
+  const cap = t.MAX_QUESTIONS_PER_STUDENT ?? null;
 
   const seated = new Set(ctx.studentIds);
   const seen = new Set<string>();
@@ -47,8 +58,12 @@ export function chooseHands(candidates: ReviewCandidate[], ctx: PolicyContext): 
   const followUp = valid.find((c) => c.trigger === "follow_up" && ctx.followUpStudentIds.has(c.studentId));
   if (followUp) chosen.push({ ...followUp, probability: 1 });
 
+  // After timer zero only queued follow-ups may still be asked; no new hands.
+  if (ctx.timerZero) return chosen;
+
   const others = valid
     .filter((c) => c.trigger !== "follow_up" && !ctx.pendingFollowUpStudentIds.has(c.studentId))
+    .filter((c) => cap == null || (ctx.askedCountByStudent?.get(c.studentId) ?? 0) < cap)
     .map((c) => {
       const urge = Math.max(0, Math.min(1, c.urge));
       const probability = urge < t.MIN_URGE ? 0 : urge * t.TRIGGER_WEIGHT[c.trigger];

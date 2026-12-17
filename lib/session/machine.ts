@@ -5,6 +5,7 @@
  */
 import { TUNING } from "./tuning";
 import type {
+  ClassEnergy,
   LiveAction,
   LiveQuestion,
   PendingFollowUp,
@@ -15,6 +16,7 @@ import type {
 
 export type LiveState = {
   mode: SessionMode;
+  energy: ClassEnergy;
   startedAt: number;
   timerEndsAt: number;
   conceptIds: string[];
@@ -32,11 +34,14 @@ export type LiveState = {
   /** The question currently called on and awaiting an answer. */
   calledOn: string | null;
   pendingFollowUps: PendingFollowUp[];
+  /** Guided: seq of the review that suggested moving on, until the concept changes. */
+  suggestNextSeq: number | null;
 };
 
 export function emptyState(): LiveState {
   return {
     mode: "guided",
+    energy: "engaged",
     startedAt: 0,
     timerEndsAt: 0,
     conceptIds: [],
@@ -51,6 +56,7 @@ export function emptyState(): LiveState {
     transcript: [],
     calledOn: null,
     pendingFollowUps: [],
+    suggestNextSeq: null,
   };
 }
 
@@ -61,10 +67,10 @@ export function reduce(state: LiveState, event: SessionEvent): LiveState {
   switch (event.type) {
     case "session_started": {
       const p = event.payload;
-      return { ...s, mode: p.mode, startedAt: event.at, timerEndsAt: p.timerEndsAt, conceptIds: p.conceptIds, studentIds: p.studentIds };
+      return { ...s, mode: p.mode, energy: p.energy ?? "engaged", startedAt: event.at, timerEndsAt: p.timerEndsAt, conceptIds: p.conceptIds, studentIds: p.studentIds };
     }
     case "concept_changed":
-      return { ...s, conceptIndex: event.payload.index };
+      return { ...s, conceptIndex: event.payload.index, suggestNextSeq: null };
 
     case "teacher_utterance": {
       const p = event.payload;
@@ -89,8 +95,11 @@ export function reduce(state: LiveState, event: SessionEvent): LiveState {
       return { ...s, transcript: [...s.transcript, entry], questions, calledOn };
     }
 
-    case "review_completed":
-      return { ...s, reviewedUpToSeq: Math.max(s.reviewedUpToSeq, event.payload.coversUpToSeq) };
+    case "review_completed": {
+      const reviewedUpToSeq = Math.max(s.reviewedUpToSeq, event.payload.coversUpToSeq);
+      const canAdvance = s.mode === "guided" && s.conceptIndex < s.conceptIds.length - 1;
+      return { ...s, reviewedUpToSeq, suggestNextSeq: event.payload.topicEnded && canAdvance ? event.seq : s.suggestNextSeq };
+    }
 
     case "hand_raised": {
       const p = event.payload;
@@ -129,6 +138,22 @@ export function reduce(state: LiveState, event: SessionEvent): LiveState {
         calledOn: q.id,
         questions: { ...s.questions, [q.id]: { ...q, status: "called_on", calledOnAt: event.at } },
       };
+    }
+
+    case "question_deferred": {
+      const q = s.questions[event.payload.questionId];
+      if (!q || q.status !== "called_on") return s;
+      return {
+        ...s,
+        calledOn: s.calledOn === q.id ? null : s.calledOn,
+        questions: { ...s.questions, [q.id]: { ...q, status: "deferred", deferredAt: event.at } },
+      };
+    }
+
+    case "hand_reraised": {
+      const q = s.questions[event.payload.questionId];
+      if (!q || q.status !== "deferred") return s;
+      return { ...s, questions: { ...s.questions, [q.id]: { ...q, status: "raised", raisedAt: event.at } } };
     }
 
     case "student_spoke": {
@@ -172,9 +197,9 @@ export function reduce(state: LiveState, event: SessionEvent): LiveState {
     }
 
     case "timer_zero":
-      // Open question #5 (interim): follow-ups are dropped at timer zero; their
-      // confusion stays unresolved for the report. Raised hands stay callable.
-      return { ...s, timerZero: true, pendingFollowUps: [] };
+      // SPEC §4: no new hands after timer zero, but hands already up, parked
+      // questions and queued follow-ups can all still be taken.
+      return { ...s, timerZero: true };
 
     case "session_ended": {
       const questions = { ...s.questions };
@@ -195,11 +220,29 @@ export function replay(events: SessionEvent[], from: LiveState = emptyState()): 
 export const raisedQuestions = (s: LiveState) =>
   s.questionOrder.map((id) => s.questions[id]).filter((q) => q.status === "raised");
 
-/** A student's open question: raised, called on, or answered but not yet judged. */
+/** A student's open question: raised, called on, parked, or answered but not yet judged. */
 export function openQuestionFor(s: LiveState, studentId: string): LiveQuestion | undefined {
   return Object.values(s.questions).find(
-    (q) => q.studentId === studentId && (q.status === "raised" || q.status === "called_on" || q.status === "answered"),
+    (q) =>
+      q.studentId === studentId &&
+      (q.status === "raised" || q.status === "called_on" || q.status === "deferred" || q.status === "answered"),
   );
+}
+
+/** Parked questions whose hand should go back up now (at a natural break, after a short wait). */
+export function reraisableQuestions(s: LiveState, now: number, minMs = TUNING.DEFER_MIN_MS): LiveQuestion[] {
+  if (s.ended || !isNaturalBreak(s)) return [];
+  return s.questionOrder
+    .map((id) => s.questions[id])
+    .filter((q) => q.status === "deferred" && now - (q.deferredAt ?? 0) >= minMs)
+    .slice(0, 1);
+}
+
+/** New (non-follow-up) questions each student has raised so far. */
+export function askedCountByStudent(s: LiveState): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const q of Object.values(s.questions)) if (!q.parentQuestionId) m.set(q.studentId, (m.get(q.studentId) ?? 0) + 1);
+  return m;
 }
 
 /** Hands raised longer than the expiry, at time `now`. */
@@ -214,8 +257,8 @@ export const unreviewedUtterances = (s: LiveState) =>
   s.transcript.filter((t) => t.speaker === "teacher" && t.seq > s.reviewedUpToSeq);
 
 /**
- * Natural break for follow-ups (open question #4, interim): no hand is up and
- * nobody is being answered.
+ * Natural break for follow-ups and parked questions (open question #4, interim):
+ * no hand is up and nobody is being answered.
  */
 export function isNaturalBreak(s: LiveState): boolean {
   if (s.calledOn) return false;
@@ -254,6 +297,11 @@ export function validateAction(s: LiveState, action: LiveAction): string | null 
     case "expire": {
       const q = s.questions[action.questionId];
       if (!q || q.status !== "raised") return "Nothing to lower.";
+      return null;
+    }
+    case "defer": {
+      const q = s.questions[action.questionId];
+      if (!q || q.status !== "called_on") return "That question isn't waiting for an answer.";
       return null;
     }
     case "concept":

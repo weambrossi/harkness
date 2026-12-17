@@ -63,7 +63,18 @@ After upload, a strong model pulls out the material's **key concepts**, each wit
 | **Knowledge level** | Separate slider (beginner → advanced), independent of persona, so a *beginner skeptic* is possible. |
 | **Voice** | Chosen from a list of ElevenLabs voices. |
 
-- **Preset students** ship with the app (about 6, each with a persona, level, and voice), so new users can start a class in one click. Users can save their own students and reuse them across classrooms.
+- **Preset students** ship with the app, so new users can start a class in one click. Users can save their own students and reuse them across classrooms.
+
+| Preset | Persona | Level | Notes |
+|---|---|---|---|
+| **Ana** | curious | 40 | Loves real-world examples and asks how ideas connect. |
+| **Ben** | skeptic | 60 | Wants proof and counterexamples. |
+| **Cleo** | confused | 15 | New to the subject; lost when jargon isn't explained. |
+| **Dev** | overachiever | 85 | Read ahead; pushes on edge cases and "why". |
+| **Eli** | quiet | 50 | Speaks rarely, but notices when something doesn't add up. |
+| **Fay** | curious | 25 | Asks "what if" and tries ideas on new cases. |
+
+- **Default class** ("start a class in one click"): **Ana, Ben, Cleo, and Dev**. Shapes and voices live in `db/seed/presets.ts`.
 
 ### What students know
 - Questions come **from the classroom's material**, scaled to the student's knowledge level. Students may ask general-knowledge questions **as long as they stay on topic**.
@@ -79,6 +90,15 @@ The teacher picks:
 1. **Mode:** Guided or Open.
 2. **Timer:** **5, 10, or 15 minutes**.
 3. **Concepts** (Guided): choose which concepts this session covers (e.g. concepts 1, 3, and 7). Harkness **suggests a realistic number** for the chosen timer, but the teacher can pick any set.
+4. **Class energy:** how readily students raise their hands. Default **Engaged**.
+
+| Energy | Feel | Max hands up | New hands per review | Questions per student |
+|---|---|---|---|---|
+| **Focused** | A calm room; hands mostly when something is off | 2 | 1 | up to 4 |
+| **Engaged** | A healthy back-and-forth | 3 | 2 | no cap |
+| **Buzzing** | An eager class; hands even at quiet pauses | 4 | 2 | no cap |
+
+Follow-ups don't count toward the per-student cap. Exact weights live in `lib/session/tuning.ts`.
 
 ### Modes
 
@@ -87,10 +107,18 @@ The teacher picks:
 | **Guided** | Walks through the chosen concepts like a **study guide**, topic by topic, with the current topic shown on screen. |
 | **Open** | No set structure. The teacher just talks, and students ask questions based on what's being said. Students still know all the classroom's material. |
 
+### Moving between concepts (Guided)
+- The teacher can always step to the next or previous concept from the top bar.
+- When the class review thinks the current concept is done, Harkness **suggests moving on** ("Move on to *X*?"). The teacher confirms with **Move on** or by saying **"next concept"** / "let's move on", or waves it off with **Not yet**. Harkness never moves on by itself.
+
 ### Timer and ending
-- When the timer hits **0**, **no new hands go up**.
+- When the timer hits **0**, **no new hands go up**. Everything already in play stays: hands that are up can still be called on (until their 45 seconds run out), parked questions come back, and queued follow-ups are still asked.
 - The teacher can keep talking and **ends the session whenever they're ready**. There's no second timer.
 - The report is generated when the teacher ends the session.
+
+### Leaving a session
+- Closing the tab doesn't end the session. Reopening it **resumes** where the teacher left off.
+- A live session **untouched for 24 hours** is ended and scored automatically the next time Harkness sees it (opening the session or the session history).
 
 ### The classroom screen
 Kept simple; see [DESIGN.md](DESIGN.md#classroom-screen-live-session) for the layout.
@@ -120,6 +148,11 @@ After each **pause** in the teacher's speech (or each typed message), the class 
 - A raised hand stays up until the teacher **calls on** that student, either by **clicking** them or by **saying their name**.
 - If the teacher ignores a hand for **45 seconds**, it **goes down quietly**. The student doesn't interrupt.
 
+### Parking a question
+- After calling on a student, the teacher can **park** the question instead of answering: **Come back to it**, or say "let's come back to that".
+- The student raises the same question again at the **next natural break** (no hand up, nobody being answered, at least 20 seconds later). Parking it again is allowed.
+- A parked question never answered counts as **unresolved** (score 0).
+
 ### Hinting at mistakes
 When the teacher says something wrong, students **hint** that something is off and nudge the teacher in the right direction. They **never give the answer** and never flatly correct. The teacher has to find the mistake.
 
@@ -134,12 +167,15 @@ Answers are judged **in real time**. If a student is still confused after an ans
 |---|---|---|
 | **Accuracy** | Did the teacher say anything wrong, compared with the material? | 30% |
 | **Coverage** | How completely the in-scope concepts were explained (see below). | 25% |
-| **Resolving confusion** | Did each answer actually resolve the student's question in the moment? | 30% |
+| **Resolving confusion** | Did each answer actually resolve the student's question in the moment? Every question the teacher was asked counts with its score (unanswered or parked-and-never-answered scores 0). Each **ignored hand** (went down without being called on) counts as **half** an unresolved question. If no hand ever went up, this metric is left out and the others are reweighted. | 30% |
 | **Clarity** | Could a student at that knowledge level follow along? | 15% |
 
 ### Coverage by mode
 - **Guided:** scored against the concepts chosen for the session, including their subtopics.
 - **Open:** scored against the concepts the teacher **actually touched**, *plus the related subtopics inside those concepts* that weren't explained. Example: teaching supply and demand without covering price elasticity loses coverage, because elasticity sits inside that topic. Concepts the teacher never touched don't count against them.
+
+### Score scale
+- All scores (overall, per metric, per question) are shown as a **number from 0 to 100**.
 
 ### Session report
 - Overall score and per-metric breakdown.
@@ -150,7 +186,7 @@ Answers are judged **in real time**. If a student is still confused after an ans
 ### Classroom progress
 Each classroom has a progress view across all its sessions:
 - **Progress through the concept list** (e.g. 9 of 15 concepts taught).
-- **Strength per concept** (strong, okay, weak), based on how well each was explained and how well questions about it were answered.
+- **Strength per concept** (strong, okay, weak), based on how well each was explained and how well questions about it were answered. Across sessions it's a **recency-weighted average**: the latest session counts most and each older one half as much. **Strong ≥ 70, okay ≥ 45, weak below.** Concepts never taught show as "not taught", not weak.
 - **Score trends** per metric over time.
 
 ---

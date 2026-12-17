@@ -1,7 +1,7 @@
 /**
  * Scoring math (SPEC §5). The strong model judges; this code computes the
  * numbers, so the weights and coverage rules are exact and tested.
- * All scores are 0–100 (display scale: open question #11).
+ * All scores are 0–100 and shown as 0–100 numbers (SPEC §5 "Score scale").
  */
 export const WEIGHTS = { accuracy: 0.3, coverage: 0.25, resolving: 0.3, clarity: 0.15 } as const;
 export type Metric = keyof typeof WEIGHTS;
@@ -32,15 +32,20 @@ export function coverageScore(
   return clamp((total / keys.length) * 100);
 }
 
+/** An ignored hand (went down without being called on) counts as this much of an unresolved question. */
+export const IGNORED_HAND_WEIGHT = 0.5;
+
 /**
- * Resolving confusion (open question #13, interim):
- * - the mean score of every question the Teacher was asked (called on);
- * - if hands went up but none were ever called on → 0;
+ * Resolving confusion (SPEC §5):
+ * - every question the Teacher was asked (called on) counts with its score;
+ *   asked but never answered (including parked and never returned to) scores 0;
+ * - every ignored hand counts as half a question scoring 0;
  * - if no hand ever went up → null, and the overall reweights the other metrics.
  */
-export function resolvingScore(asked: { score: number }[], raisedCount: number): number | null {
-  if (asked.length) return clamp(asked.reduce((n, q) => n + q.score, 0) / asked.length);
-  return raisedCount > 0 ? 0 : null;
+export function resolvingScore(asked: { score: number }[], ignoredCount: number): number | null {
+  const weight = asked.length + IGNORED_HAND_WEIGHT * ignoredCount;
+  if (!weight) return null;
+  return clamp(asked.reduce((n, q) => n + q.score, 0) / weight);
 }
 
 /** Weighted overall; metrics that are null are left out and the rest reweighted. */

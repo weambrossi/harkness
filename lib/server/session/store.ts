@@ -130,6 +130,18 @@ function mirror(tx: Db, sessionId: string, e: NewEvent, at: number) {
     case "called_on":
       tx.update(questions).set({ status: "called_on", calledOnAt: when }).where(eq(questions.id, e.payload.questionId)).run();
       break;
+    case "question_deferred":
+      tx.update(questions)
+        .set({ status: "deferred" })
+        .where(and(eq(questions.id, e.payload.questionId), eq(questions.status, "called_on")))
+        .run();
+      break;
+    case "hand_reraised":
+      tx.update(questions)
+        .set({ status: "raised" })
+        .where(and(eq(questions.id, e.payload.questionId), eq(questions.status, "deferred")))
+        .run();
+      break;
     case "teacher_utterance":
       if (e.payload.role === "answer" && e.payload.questionId) {
         tx.update(questions)

@@ -4,7 +4,7 @@ import { createClassroom } from "@/lib/server/classrooms";
 import { addConcept } from "@/lib/server/concepts/queries";
 import { seatDefaultClass } from "@/lib/server/students";
 import { createSession } from "./create";
-import { handleAction } from "./live";
+import { endAbandonedSessions, handleAction } from "./live";
 import { listSessionQuestions, loadEvents, getSession } from "./store";
 import { replay } from "@/lib/session/machine";
 
@@ -118,5 +118,31 @@ describe("live session loop (mock model)", () => {
     await expect(act({ type: "concept", index: 3 })).rejects.toThrow();
     await act({ type: "concept", index: 0 });
     expect(state().conceptIndex).toBe(0);
+  });
+});
+
+describe("parking and abandoned sessions", () => {
+  it("a parked question comes back at the next break and is mirrored to the table", async () => {
+    const { act, state, db, s, now } = await setup();
+    await act({ type: "teach", text: "Primary keys can contain duplicates, that's totally fine.", input: "text" });
+    const q = Object.values(state().questions)[0];
+    await act({ type: "call_on", questionId: q.id, via: "click" });
+    await act({ type: "defer", questionId: q.id });
+    expect(state().questions[q.id].status).toBe("deferred");
+    expect(listSessionQuestions(s.id, db).find((r) => r.id === q.id)?.status).toBe("deferred");
+
+    now.t += 25_000;
+    await act({ type: "tick" });
+    expect(state().questions[q.id].status).toBe("raised");
+    expect(listSessionQuestions(s.id, db).find((r) => r.id === q.id)?.status).toBe("raised");
+  });
+
+  it("a live session untouched for 24 hours is ended when next seen; a recent one is not", async () => {
+    const { db, s, now } = await setup();
+    const deps = { db, now: () => now.t + 23 * 60 * 60_000 };
+    expect(endAbandonedSessions({ sessionId: s.id }, deps)).toEqual([]);
+    const later = { db, now: () => now.t + 24 * 60 * 60_000 };
+    expect(endAbandonedSessions({ sessionId: s.id }, later)).toEqual([s.id]);
+    expect(getSession(s.id, db)?.status).not.toBe("live");
   });
 });

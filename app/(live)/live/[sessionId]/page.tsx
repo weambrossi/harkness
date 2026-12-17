@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { loadBundle } from "@/lib/server/session/store";
+import { endAbandonedSessions } from "@/lib/server/session/live";
 import { getClassroom } from "@/lib/server/classrooms";
 import { getDb } from "@/lib/server/db";
 import { outlines } from "@/db/schema";
@@ -10,6 +11,7 @@ import { LiveClassroom } from "@/components/classroom/live-classroom";
 export default async function LivePage({ params, searchParams }: PageProps<"/live/[sessionId]">) {
   const { sessionId } = await params;
   const { debug } = await searchParams;
+  endAbandonedSessions({ sessionId });
   const bundle = loadBundle(sessionId);
   if (!bundle) notFound();
   const { session } = bundle;

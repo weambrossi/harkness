@@ -298,7 +298,7 @@ export const sessionEvents = sqliteTable(
 );
 
 export const TRIGGERS = ["wrong", "unclear", "skipped", "pause", "follow_up"] as const;
-export const QUESTION_STATUSES = ["raised", "expired", "called_on", "answered", "resolved", "unresolved"] as const;
+export const QUESTION_STATUSES = ["raised", "expired", "called_on", "deferred", "answered", "resolved", "unresolved"] as const;
 
 export const questions = sqliteTable(
   "questions",

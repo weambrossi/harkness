@@ -85,6 +85,7 @@ export default async function ReportPage({ params }: PageProps<"/classrooms/[cla
         text: q.text,
         answer: q.answerText,
         status: q.status,
+        wasCalledOn: q.calledOnAt != null,
         isFollowUp: Boolean(q.parentQuestionId),
         isHint: q.isHint,
         score: q.finalScore,

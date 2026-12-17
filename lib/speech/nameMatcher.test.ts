@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isEndCommand, isNo, isYes, matchCalledName } from "./nameMatcher";
+import { isEndCommand, isNo, isYes, matchCalledName, isNextConceptCommand, isDeferCommand } from "./nameMatcher";
 
 const raised = [
   { id: "ben", name: "Ben" },
@@ -56,5 +56,16 @@ describe("voice commands", () => {
     expect(isYes("Yes please")).toBe(true);
     expect(isNo("no, keep going")).toBe(true);
     expect(isYes("no")).toBe(false);
+  });
+});
+
+describe("concept and parking commands", () => {
+  it("recognises moving on", () => {
+    for (const t of ["Next concept", "okay let's move on", "next topic please", "let's go to the next one"]) expect(isNextConceptCommand(t)).toBe(true);
+    expect(isNextConceptCommand("the next concept is about indexes")).toBe(false);
+  });
+  it("recognises parking a question", () => {
+    for (const t of ["Let's come back to that", "good question, we'll get back to that later", "I'll come back to it"]) expect(isDeferCommand(t)).toBe(true);
+    expect(isDeferCommand("come back to that idea of a key, it is unique")).toBe(false);
   });
 });

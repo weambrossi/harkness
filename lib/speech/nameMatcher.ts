@@ -71,3 +71,15 @@ export function isYes(text: string): boolean {
 export function isNo(text: string): boolean {
   return /^(no|nope|cancel|not yet|keep going)\b/.test(words(text).join(" "));
 }
+
+/** Guided mode: "next concept", "let's move on", "next topic" (SPEC §3 "Moving between concepts"). */
+export function isNextConceptCommand(text: string): boolean {
+  const t = words(text).join(" ");
+  return /^(ok(ay)? |alright |so )?(let'?s )?(go to the |on to the )?(next (concept|topic|one)|move on)( please)?$/.test(t);
+}
+
+/** Park the called-on question: "let's come back to that" (SPEC §4 "Parking a question"). */
+export function isDeferCommand(text: string): boolean {
+  const t = words(text).join(" ");
+  return /^(ok(ay)? |good question |great question )?(let'?s |we'?ll |i'?ll )?(come|get) back to (that|this|it)( later)?$/.test(t);
+}

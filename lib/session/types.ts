@@ -8,9 +8,12 @@ export type Trigger = (typeof TRIGGERS)[number];
 
 export type SessionMode = "guided" | "open";
 export type InputMode = "text" | "voice";
+/** How readily students raise hands, chosen at session setup (SPEC §3). */
+export const CLASS_ENERGIES = ["focused", "engaged", "buzzing"] as const;
+export type ClassEnergy = (typeof CLASS_ENERGIES)[number];
 
 export type EventPayloads = {
-  session_started: { mode: SessionMode; timerMinutes: number; conceptIds: string[]; studentIds: string[]; timerEndsAt: number };
+  session_started: { mode: SessionMode; timerMinutes: number; conceptIds: string[]; studentIds: string[]; timerEndsAt: number; energy?: ClassEnergy };
   concept_changed: { index: number; conceptId: string };
   teacher_utterance: { text: string; input: InputMode; role: "teaching" | "answer"; questionId?: string };
   review_completed: {
@@ -19,6 +22,8 @@ export type EventPayloads = {
     latencyMs: number;
     model: string;
     naturalBreak: boolean;
+    /** Guided mode: the model thinks the current concept is done (prompts "move on?"). */
+    topicEnded?: boolean;
     issues: { kind: "wrong" | "unclear" | "skipped"; teacherStatement: string; chunkId?: string }[];
     candidates: ReviewCandidate[];
     raisedQuestionIds: string[];
@@ -35,6 +40,10 @@ export type EventPayloads = {
   };
   hand_lowered: { questionId: string; reason: "expired" };
   called_on: { questionId: string; via: "click" | "voice" };
+  /** Teacher parked a called-on question ("let's come back to that"). */
+  question_deferred: { questionId: string };
+  /** A parked question's hand goes back up at the next natural break. */
+  hand_reraised: { questionId: string };
   student_spoke: { questionId: string; text: string };
   answer_judged: {
     questionId: string;
@@ -70,7 +79,7 @@ export type ReviewCandidate = {
   followUpOf?: string;
 };
 
-export type QuestionStatus = "raised" | "expired" | "called_on" | "answered" | "resolved" | "unresolved";
+export type QuestionStatus = "raised" | "expired" | "called_on" | "deferred" | "answered" | "resolved" | "unresolved";
 
 export type LiveQuestion = {
   id: string;
@@ -83,6 +92,7 @@ export type LiveQuestion = {
   status: QuestionStatus;
   raisedAt: number;
   calledOnAt?: number;
+  deferredAt?: number;
   loweredAt?: number;
   answer?: string;
   answeredAt?: number;
@@ -108,6 +118,7 @@ export type LiveAction =
   | { type: "answer"; questionId: string; text: string; input: InputMode }
   | { type: "call_on"; questionId: string; via: "click" | "voice" }
   | { type: "expire"; questionId: string }
+  | { type: "defer"; questionId: string }
   | { type: "concept"; index: number }
   | { type: "tick" }
   | { type: "end" };

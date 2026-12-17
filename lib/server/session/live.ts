@@ -1,19 +1,21 @@
 import "server-only";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, max } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
-import { conceptSources, materialChunks } from "@/db/schema";
+import { conceptSources, materialChunks, sessionEvents, sessions } from "@/db/schema";
 import { getDb, type Db } from "@/lib/server/db";
 import { getClassroom } from "@/lib/server/classrooms";
 import { runJob } from "@/lib/server/ai/run";
 import { CLASS_REVIEW_INSTRUCTIONS, ClassReviewSchema, JUDGE_INSTRUCTIONS, JudgeAnswerSchema, classReviewPrompt, judgePrompt } from "@/lib/server/ai/prompts/live";
 import { serialize } from "@/lib/server/queue";
 import {
+  askedCountByStudent,
   eligibleFollowUps,
   expiredHands,
   isNaturalBreak,
   openQuestionFor,
   raisedQuestions,
   replay,
+  reraisableQuestions,
   timerIsDue,
   unreviewedUtterances,
   validateAction,
@@ -21,7 +23,7 @@ import {
 } from "@/lib/session/machine";
 import { chooseHands } from "@/lib/session/handRaisePolicy";
 import { pickExcerpts, type ExcerptCandidate } from "@/lib/session/excerpts";
-import { TUNING } from "@/lib/session/tuning";
+import { TUNING, handTuning } from "@/lib/session/tuning";
 import type { LiveAction, NewEvent, SessionEvent } from "@/lib/session/types";
 import { appendEvents, loadBundle, loadEvents, type SessionBundle } from "./store";
 import { onSessionEnded } from "./hooks";
@@ -44,7 +46,10 @@ function stateOf(sessionId: string, db: Db): { bundle: SessionBundle; state: Liv
   return { bundle, state: replay(bundle.events) };
 }
 
-/** Hands past 45 s go down and the timer reaches zero, whenever we next look. */
+/**
+ * Hands past 45 s go down, the timer reaches zero, and a parked question's hand
+ * goes back up at a natural break, whenever we next look.
+ */
 function housekeeping(sessionId: string, state: LiveState, ctx: Ctx): NewEvent[] {
   if (state.ended) return [];
   const now = ctx.now();
@@ -54,6 +59,10 @@ function housekeeping(sessionId: string, state: LiveState, ctx: Ctx): NewEvent[]
     payload: { questionId: q.id, reason: "expired" as const },
   }));
   if (timerIsDue(state, now)) out.push({ type: "timer_zero", at: state.timerEndsAt, payload: {} });
+  // Only re-raise once nothing else is pending this round (expiries count as a change).
+  if (!out.length) {
+    for (const q of reraisableQuestions(state, now)) out.push({ type: "hand_reraised", at: now, payload: { questionId: q.id } });
+  }
   if (out.length) appendEvents(sessionId, out, ctx.db);
   return out;
 }
@@ -104,6 +113,10 @@ export async function handleAction(sessionId: string, action: LiveAction, afterS
 
     case "expire":
       // Already handled by housekeeping if due; a client that's early is ignored.
+      break;
+
+    case "defer":
+      appendEvents(sessionId, [{ type: "question_deferred", at: now, payload: { questionId: action.questionId } }], ctx.db);
       break;
 
     case "concept":
@@ -182,7 +195,10 @@ function transcriptWindow(bundle: SessionBundle, state: LiveState, beforeSeq: nu
 function runReview(sessionId: string, ctx: Ctx): Promise<void> {
   return serialize(`review:${sessionId}`, async () => {
     const { bundle, state } = stateOf(sessionId, ctx.db);
-    if (state.ended || state.timerZero || timerIsDue(state, ctx.now())) return;
+    if (state.ended) return;
+    // After timer zero the review only runs to phrase queued follow-ups.
+    const afterZero = state.timerZero || timerIsDue(state, ctx.now());
+    if (afterZero && !state.pendingFollowUps.length) return;
     const pending = unreviewedUtterances(state);
     if (!pending.length) return;
     const coversUpToSeq = pending[pending.length - 1].seq;
@@ -198,7 +214,11 @@ function runReview(sessionId: string, ctx: Ctx): Promise<void> {
     };
 
     const started = ctx.now();
-    let output: { issues: { kind: "wrong" | "unclear" | "skipped"; teacherStatement: string; chunkId?: string }[]; candidates: import("@/lib/session/types").ReviewCandidate[] } = { issues: [], candidates: [] };
+    let output: {
+      issues: { kind: "wrong" | "unclear" | "skipped"; teacherStatement: string; chunkId?: string }[];
+      candidates: import("@/lib/session/types").ReviewCandidate[];
+      topicEnded?: boolean;
+    } = { issues: [], candidates: [] };
     let model = "";
     let errorKind: string | undefined;
     try {
@@ -251,16 +271,17 @@ function runReview(sessionId: string, ctx: Ctx): Promise<void> {
     );
     const pendingIds = new Set(fresh.pendingFollowUps.map((f) => f.studentId));
     const eligibleIds = new Set(eligibleFollowUps(fresh, pending[0].seq).map((f) => f.studentId));
-    const chosen =
-      fresh.ended || fresh.timerZero || timerIsDue(fresh, ctx.now())
-        ? []
-        : chooseHands(output.candidates, {
-            timerZero: fresh.timerZero,
+    const chosen = fresh.ended
+      ? []
+      : chooseHands(output.candidates, {
+            timerZero: fresh.timerZero || timerIsDue(fresh, ctx.now()),
             studentIds: bundle.students.map((s) => s.studentId),
             busyStudentIds: busy,
             followUpStudentIds: isNaturalBreak(fresh) ? eligibleIds : new Set(),
             pendingFollowUpStudentIds: pendingIds,
             raisedCount: raisedQuestions(fresh).length,
+            askedCountByStudent: askedCountByStudent(fresh),
+            tuning: handTuning(fresh.energy),
             rng: ctx.rng,
           });
 
@@ -294,6 +315,7 @@ function runReview(sessionId: string, ctx: Ctx): Promise<void> {
             latencyMs: now - started,
             model,
             naturalBreak,
+            ...(output.topicEnded ? { topicEnded: true } : {}),
             issues: output.issues,
             candidates: output.candidates,
             raisedQuestionIds: raised.map((r) => (r.payload as { questionId: string }).questionId),
@@ -359,7 +381,8 @@ async function runJudge(sessionId: string, questionId: string, ctx: Ctx): Promis
       },
     },
   ];
-  if (!result.resolved && !fresh.timerZero && !fresh.ended) {
+  // Follow-ups are still queued after timer zero (SPEC §4: everything already in play stays).
+  if (!result.resolved && !fresh.ended) {
     events.push({
       type: "follow_up_queued",
       at: now,
@@ -367,4 +390,35 @@ async function runJudge(sessionId: string, questionId: string, ctx: Ctx): Promis
     });
   }
   appendEvents(sessionId, events, ctx.db);
+}
+
+/* ───────────── Abandoned sessions ───────────── */
+
+/**
+ * SPEC §3 "Leaving a session": reopening a live session resumes it, but one
+ * untouched for ABANDON_AFTER_MS is ended and scored the next time the app
+ * looks (session history, or opening the session). Returns the ids it ended.
+ */
+export function endAbandonedSessions(opts: { classroomId?: string; sessionId?: string } = {}, deps?: LiveDeps): string[] {
+  const ctx = withDefaults(deps);
+  const now = ctx.now();
+  const filters = [eq(sessions.status, "live")];
+  if (opts.classroomId) filters.push(eq(sessions.classroomId, opts.classroomId));
+  if (opts.sessionId) filters.push(eq(sessions.id, opts.sessionId));
+  const rows = ctx.db
+    .select({ id: sessions.id, startedAt: sessions.startedAt, lastAt: max(sessionEvents.at) })
+    .from(sessions)
+    .leftJoin(sessionEvents, eq(sessionEvents.sessionId, sessions.id))
+    .where(and(...filters))
+    .groupBy(sessions.id)
+    .all();
+  const ended: string[] = [];
+  for (const r of rows) {
+    const last = r.lastAt ? new Date(r.lastAt as unknown as number).getTime() : r.startedAt.getTime();
+    if (now - last < TUNING.ABANDON_AFTER_MS) continue;
+    appendEvents(r.id, [{ type: "session_ended", at: now, payload: {} }], ctx.db);
+    onSessionEnded(r.id, ctx.db);
+    ended.push(r.id);
+  }
+  return ended;
 }

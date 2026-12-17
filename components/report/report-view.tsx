@@ -23,6 +23,7 @@ export type ReportData = {
     text: string;
     answer: string | null;
     status: string;
+    wasCalledOn: boolean;
     isFollowUp: boolean;
     isHint: boolean;
     score: number | null;
@@ -52,14 +53,16 @@ const QUESTION_STATUS: Record<string, string> = {
   unresolved: "Still confused",
   answered: "Answered",
   called_on: "Not answered",
+  deferred: "Parked, not answered",
   expired: "Hand went down",
   raised: "Not called on",
 };
 
 /** The session report (SPEC §5 "Session report"). */
 export function ReportView({ data }: { data: ReportData }) {
-  const asked = data.questions.filter((q) => q.status !== "expired" && q.status !== "raised");
-  const ignored = data.questions.filter((q) => q.status === "expired" || q.status === "raised");
+  // A parked question whose hand went back up and expired still counts as asked.
+  const asked = data.questions.filter((q) => q.wasCalledOn);
+  const ignored = data.questions.filter((q) => !q.wasCalledOn);
   const date = new Date(data.startedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
   return (
@@ -178,7 +181,8 @@ export function ReportView({ data }: { data: ReportData }) {
                   <p
                     className={cn(
                       "text-small",
-                      q.status === "unresolved" || q.status === "called_on" ? "text-danger" : "text-ink-muted",
+                      q.status === "unresolved" || q.status === "called_on" || q.status === "deferred" || (q.status === "expired" && !q.answer)
+                        ? "text-danger" : "text-ink-muted",
                     )}
                   >
                     {QUESTION_STATUS[q.status] ?? q.status}

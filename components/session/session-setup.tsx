@@ -7,7 +7,8 @@ import { StickyNote } from "@/components/stationery/sticky-note";
 import { Button } from "@/components/ui/button";
 import { FieldError, Label, Textarea } from "@/components/ui/form";
 import { Panel } from "@/components/shell/page-container";
-import { suggestConceptCount } from "@/lib/session/tuning";
+import { DEFAULT_ENERGY, ENERGY, suggestConceptCount } from "@/lib/session/tuning";
+import { CLASS_ENERGIES, type ClassEnergy } from "@/lib/session/types";
 import { cn } from "@/lib/utils";
 
 type Mode = "guided" | "open";
@@ -27,6 +28,7 @@ export function SessionSetup({
 }) {
   const [mode, setMode] = useState<Mode>("guided");
   const [timer, setTimer] = useState<(typeof TIMERS)[number]>(5);
+  const [energy, setEnergy] = useState<ClassEnergy>(DEFAULT_ENERGY);
   const [selected, setSelected] = useState<string[]>(() => concepts.slice(0, suggestConceptCount(5, concepts.length)).map((c) => c.id));
   const [outline, setOutline] = useState("");
   const [showOutline, setShowOutline] = useState(false);
@@ -45,6 +47,7 @@ export function SessionSetup({
       const res = await startSessionAction(classroomId, {
         mode,
         timerMinutes: timer,
+        energy,
         conceptIds: mode === "guided" ? selected : [],
         outlineText: outline.trim() || undefined,
       });
@@ -107,7 +110,31 @@ export function SessionSetup({
             </button>
           ))}
         </div>
-        <p className="text-small text-ink-muted">When the timer hits zero, no new hands go up. You end the session when you&apos;re ready.</p>
+        <p className="text-small text-ink-muted">
+          When the timer hits zero, no new hands go up, but you can still take the ones already up. You end the session when you&apos;re ready.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-label text-ink-muted">Class energy</h2>
+        <div className="inline-flex w-fit rounded-md border border-line bg-panel p-0.5" role="radiogroup" aria-label="Class energy">
+          {CLASS_ENERGIES.map((e) => (
+            <button
+              key={e}
+              type="button"
+              role="radio"
+              aria-checked={energy === e}
+              onClick={() => setEnergy(e)}
+              className={cn(
+                "h-8 rounded-[4px] px-4 text-body transition-colors duration-150",
+                energy === e ? "bg-ink text-paper" : "text-ink-muted hover:text-ink",
+              )}
+            >
+              {ENERGY[e].label}
+            </button>
+          ))}
+        </div>
+        <p className="text-small text-ink-muted">{ENERGY[energy].blurb}</p>
       </section>
 
       {mode === "guided" && (

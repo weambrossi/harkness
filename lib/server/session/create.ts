@@ -6,12 +6,14 @@ import { getDb, type Db } from "@/lib/server/db";
 import { listConcepts } from "@/lib/server/concepts/queries";
 import { listStudents } from "@/lib/server/students";
 import { digestFor, ensureBriefs } from "@/lib/server/briefs";
+import { CLASS_ENERGIES } from "@/lib/session/types";
 import { appendEvents } from "./store";
 
 export const CreateSessionSchema = z.object({
   mode: z.enum(["guided", "open"]),
   timerMinutes: z.union([z.literal(5), z.literal(10), z.literal(15)]),
   conceptIds: z.array(z.string()).default([]),
+  energy: z.enum(CLASS_ENERGIES).default("engaged"),
   outlineText: z.string().max(20_000).optional(),
 });
 export type CreateSessionInput = z.input<typeof CreateSessionSchema>;
@@ -102,6 +104,7 @@ export async function createSession(classroomId: string, input: CreateSessionInp
           conceptIds: chosen.map((c) => c.id),
           studentIds: seated.map((s) => s.id),
           timerEndsAt,
+          energy: data.energy,
         },
       },
     ],

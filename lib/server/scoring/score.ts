@@ -101,7 +101,7 @@ async function runScoring(sessionId: string, db: Db): Promise<void> {
     const questionScores = new Map(output.questions.filter((q) => askedIds.has(q.questionId)).map((q) => [q.questionId, q]));
     // Unanswered or unscored asked questions count as 0.
     const scored = asked.map((q) => ({ id: q.id, score: q.answer == null ? 0 : questionScores.get(q.id)?.score ?? 0 }));
-    const raisedCount = Object.keys(state.questions).length;
+    const ignoredCount = Object.values(state.questions).filter((q) => q.calledOnAt == null).length;
 
     const touched = output.coverage.touchedConceptIds.filter((id) => conceptIds.has(id));
     const coverage = coverageScore(
@@ -112,7 +112,7 @@ async function runScoring(sessionId: string, db: Db): Promise<void> {
     );
     const accuracy = Math.round(output.accuracy.score);
     const clarity = Math.round(output.clarity.score);
-    const resolving = resolvingScore(scored, raisedCount);
+    const resolving = resolvingScore(scored, ignoredCount);
     const overall = overallScore({ accuracy, coverage, resolving, clarity });
 
     const strengthScope = new Set(session.mode === "guided" ? [...conceptIds] : touched);

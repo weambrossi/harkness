@@ -1,8 +1,8 @@
 import type { StudentSettings } from "@/lib/students/types";
 
 /**
- * Preset students that ship with the app (SPEC §2). The roster is an interim
- * choice (open question #15); edit here and the seed upserts by id.
+ * Preset students that ship with the app (roster settled in SPEC §2).
+ * Edit here and the seed upserts by id.
  *
  * Voice IDs are ElevenLabs premade voices; if one isn't available on your
  * account, that student falls back to text only (pick another in the editor).
@@ -64,5 +64,5 @@ export const PRESETS: (StudentSettings & { id: string })[] = [
   },
 ];
 
-/** The one-click default class (open question #16): four students. */
+/** The one-click default class (SPEC §2): Ana, Ben, Cleo, Dev. */
 export const DEFAULT_CLASS = ["preset_ana", "preset_ben", "preset_cleo", "preset_dev"];

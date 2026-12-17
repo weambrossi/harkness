@@ -14,6 +14,7 @@ const STATUS_LABEL: Partial<Record<LiveQuestion["status"], string>> = {
   resolved: "✓ resolved",
   unresolved: "? still confused",
   expired: "hand went down",
+  deferred: "parked for later",
 };
 
 /** The full transcript, opened from the question stack (DESIGN "question stack"). */

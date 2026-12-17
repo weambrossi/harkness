@@ -6,6 +6,8 @@ import {
   raisedQuestions,
   reduce,
   replay,
+  reraisableQuestions,
+  askedCountByStudent,
   timerIsDue,
   unreviewedUtterances,
   validateAction,
@@ -103,11 +105,11 @@ describe("judging and follow-ups", () => {
     expect(s.questions.q2.parentQuestionId).toBe("q1");
   });
 
-  it("timer zero drops pending follow-ups (open question #5 interim)", () => {
+  it("timer zero keeps pending follow-ups (SPEC §4)", () => {
     let s = reduce(answered(), ev("follow_up_queued", { questionId: "q1", studentId: "ana", stillConfusedAbout: "why" }));
     s = reduce(s, ev("timer_zero", {}));
     expect(s.timerZero).toBe(true);
-    expect(s.pendingFollowUps).toHaveLength(0);
+    expect(s.pendingFollowUps).toHaveLength(1);
   });
 });
 
@@ -186,5 +188,65 @@ describe("follow-up timing", () => {
     expect(eligibleFollowUps(s, answerSeq)).toHaveLength(0);
     s = reduce(s, ev("teacher_utterance", { text: "next", input: "text", role: "teaching" }));
     expect(eligibleFollowUps(s, s.lastSeq)).toHaveLength(1);
+  });
+});
+
+describe("parking a question", () => {
+  const calledOn = () => {
+    let s = reduce(started(), raise("q1", "ana", T0));
+    s = reduce(s, ev("called_on", { questionId: "q1", via: "click" }, T0 + 1000));
+    return s;
+  };
+
+  it("only a called-on question can be parked", () => {
+    expect(validateAction(reduce(started(), raise("q1", "ana")), { type: "defer", questionId: "q1" })).not.toBeNull();
+    expect(validateAction(calledOn(), { type: "defer", questionId: "q1" })).toBeNull();
+  });
+
+  it("frees the Teacher, keeps the student busy, and re-raises at a later natural break", () => {
+    let s = reduce(calledOn(), ev("question_deferred", { questionId: "q1" }, T0 + 2000));
+    expect(s.calledOn).toBeNull();
+    expect(s.questions.q1.status).toBe("deferred");
+    expect(openQuestionFor(s, "ana")?.id).toBe("q1");
+    expect(validateAction(s, { type: "teach", text: "Moving on", input: "text" })).toBeNull();
+
+    expect(reraisableQuestions(s, T0 + 2000 + 19_999)).toHaveLength(0);
+    expect(reraisableQuestions(s, T0 + 2000 + 20_000).map((q) => q.id)).toEqual(["q1"]);
+
+    // Not while another hand is up.
+    const busy = reduce(s, raise("q2", "ben", T0 + 3000));
+    expect(reraisableQuestions(busy, T0 + 60_000)).toHaveLength(0);
+
+    s = reduce(s, ev("hand_reraised", { questionId: "q1" }, T0 + 30_000));
+    expect(s.questions.q1.status).toBe("raised");
+    expect(s.questions.q1.raisedAt).toBe(T0 + 30_000);
+    expect(validateAction(s, { type: "call_on", questionId: "q1", via: "click" })).toBeNull();
+  });
+});
+
+describe("move-on suggestion (Guided)", () => {
+  const review = (topicEnded: boolean) =>
+    ev("review_completed", { reviewId: "r", coversUpToSeq: 1, latencyMs: 1, model: "m", naturalBreak: true, topicEnded, issues: [], candidates: [], raisedQuestionIds: [] });
+
+  it("is set when the review says the topic ended, and cleared by changing concept", () => {
+    let s = reduce(started(), review(false));
+    expect(s.suggestNextSeq).toBeNull();
+    s = reduce(s, review(true));
+    expect(s.suggestNextSeq).toBe(s.lastSeq);
+    s = reduce(s, ev("concept_changed", { index: 1, conceptId: "k2" }));
+    expect(s.suggestNextSeq).toBeNull();
+    // Last concept: nothing to move on to.
+    s = reduce(s, review(true));
+    expect(s.suggestNextSeq).toBeNull();
+  });
+});
+
+describe("class energy", () => {
+  it("defaults to engaged and counts new questions per student", () => {
+    let s = started();
+    expect(s.energy).toBe("engaged");
+    s = reduce(s, raise("q1", "ana"));
+    s = reduce(s, raise("q2", "ana", T0, { parentQuestionId: "q1", trigger: "follow_up" }));
+    expect(askedCountByStudent(s).get("ana")).toBe(1);
   });
 });

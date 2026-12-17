@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
  * Flat geometric Blob avatar with separate body, eye, mouth, and arm layers
  * (docs/DESIGN.md "Students (avatars)"). States swap the face and arm parts.
  *
- * Blob fill colours are an interim choice (open question #15): distinct hues
+ * Blob fill colours (SPEC §2 presets): distinct hues
  * kept away from the classroom palette, since classroom colour never appears on
  * students.
  */

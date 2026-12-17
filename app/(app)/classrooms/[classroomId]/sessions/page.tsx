@@ -2,6 +2,7 @@ import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { Play } from "lucide-react";
 import { getDb } from "@/lib/server/db";
+import { endAbandonedSessions } from "@/lib/server/session/live";
 import { reports, sessions } from "@/db/schema";
 import { EmptyState, Panel } from "@/components/shell/page-container";
 import { buttonVariants } from "@/components/ui/button";
@@ -21,6 +22,7 @@ function formatDate(d: Date) {
 /** Session history (M8, T8.3): newest first, each opens its report. */
 export default async function SessionsPage({ params }: PageProps<"/classrooms/[classroomId]/sessions">) {
   const { classroomId } = await params;
+  endAbandonedSessions({ classroomId });
   const rows = getDb()
     .select({ s: sessions, overall: reports.overall })
     .from(sessions)

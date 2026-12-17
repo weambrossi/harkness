@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chooseHands, seededRng, type PolicyContext } from "./handRaisePolicy";
+import { handTuning } from "./tuning";
 import type { ReviewCandidate } from "./types";
 
 const base = (over: Partial<PolicyContext> = {}): PolicyContext => ({
@@ -84,5 +85,28 @@ describe("chooseHands", () => {
   it("drops empty questions and duplicate students", () => {
     const out = chooseHands([{ ...cand("ana", "wrong", 1), question: "  " }, cand("ben", "wrong", 1), cand("ben", "unclear", 1)], base({ rng: () => 0 }));
     expect(out.map((c) => [c.studentId, c.trigger])).toEqual([["ben", "wrong"]]);
+  });
+});
+
+describe("after timer zero and class energy", () => {
+  it("after timer zero only a queued follow-up can go up", () => {
+    const picked = chooseHands([cand("ana", "wrong", 1), cand("ben", "follow_up", 1)], base({ timerZero: true, followUpStudentIds: new Set(["ben"]) }));
+    expect(picked.map((c) => c.studentId)).toEqual(["ben"]);
+  });
+
+  it("Focused caps new questions per student and allows one new hand per review", () => {
+    const tuning = handTuning("focused");
+    const always = () => 0;
+    const capped = chooseHands([cand("ana", "wrong", 1)], base({ tuning, rng: always, askedCountByStudent: new Map([["ana", 4]]) }));
+    expect(capped).toEqual([]);
+    const many = chooseHands([cand("ana", "wrong", 1), cand("ben", "wrong", 1)], base({ tuning, rng: always }));
+    expect(many).toHaveLength(1);
+  });
+
+  it("Buzzing allows more hands up at once than Engaged", () => {
+    const always = () => 0;
+    const cands = [cand("ana", "wrong", 1), cand("ben", "wrong", 1)];
+    expect(chooseHands(cands, base({ tuning: handTuning("engaged"), rng: always, raisedCount: 3 }))).toHaveLength(0);
+    expect(chooseHands(cands, base({ tuning: handTuning("buzzing"), rng: always, raisedCount: 3 }))).toHaveLength(1);
   });
 });

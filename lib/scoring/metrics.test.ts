@@ -48,7 +48,12 @@ describe("coverageScore", () => {
 
 describe("resolvingScore", () => {
   it("averages asked questions", () => {
-    expect(resolvingScore([{ score: 80 }, { score: 40 }], 3)).toBe(60);
+    expect(resolvingScore([{ score: 80 }, { score: 40 }], 0)).toBe(60);
+  });
+
+  it("counts each ignored hand as half an unresolved question", () => {
+    // (80 + 40) / (2 + 0.5 * 2) = 40
+    expect(resolvingScore([{ score: 80 }, { score: 40 }], 2)).toBe(40);
   });
   it("is 0 when hands went up but none were answered", () => {
     expect(resolvingScore([], 2)).toBe(0);

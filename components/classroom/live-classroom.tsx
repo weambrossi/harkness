@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MessageSquareText, SendHorizontal } from "lucide-react";
+import { ArrowRight, MessageSquareText, SendHorizontal, Undo2 } from "lucide-react";
 import { HarknessTable } from "./harkness-table";
 import { TopBar } from "./top-bar";
 import { DialogueBox } from "./dialogue-box";
@@ -14,7 +14,7 @@ import { useLiveSession } from "./use-live-session";
 import { useSpeech } from "./use-speech";
 import { useStudentVoice } from "./use-student-voice";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { isEndCommand, isNo, isYes, matchCalledName } from "@/lib/speech/nameMatcher";
+import { isDeferCommand, isEndCommand, isNextConceptCommand, isNo, isYes, matchCalledName } from "@/lib/speech/nameMatcher";
 import { raisedQuestions } from "@/lib/session/machine";
 import type { SessionEvent } from "@/lib/session/types";
 import type { AvatarSpec } from "@/lib/students/types";
@@ -49,6 +49,8 @@ export function LiveClassroom({
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [ending, setEnding] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
+  /** Seq of a "move on?" suggestion the Teacher waved off with "Not yet". */
+  const [dismissedSuggestion, setDismissedSuggestion] = useState<number | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -83,6 +85,14 @@ export function LiveClassroom({
     [act, state],
   );
 
+  const defer = useCallback(() => {
+    if (state.calledOn) act({ type: "defer", questionId: state.calledOn });
+  }, [act, state.calledOn]);
+
+  const nextConcept = useCallback(() => {
+    if (state.mode === "guided" && state.conceptIndex < state.conceptIds.length - 1) act({ type: "concept", index: state.conceptIndex + 1 });
+  }, [act, state.mode, state.conceptIndex, state.conceptIds.length]);
+
   const endSession = useCallback(async () => {
     setEnding(true);
     await act({ type: "end" });
@@ -91,14 +101,14 @@ export function LiveClassroom({
 
   /* ───── voice in ───── */
 
-  const latest = useRef({ state, confirmEnd, send, callOn, endSession });
+  const latest = useRef({ state, confirmEnd, send, callOn, endSession, defer, nextConcept });
   useEffect(() => {
-    latest.current = { state, confirmEnd, send, callOn, endSession };
+    latest.current = { state, confirmEnd, send, callOn, endSession, defer, nextConcept };
   });
 
   const onUtterance = useCallback(
     (text: string) => {
-      const { state: s, confirmEnd: confirming, send: say, callOn: call, endSession: end } = latest.current;
+      const { state: s, confirmEnd: confirming, send: say, callOn: call, endSession: end, defer: park, nextConcept: next } = latest.current;
       if (confirming) {
         if (isYes(text)) end();
         else if (isNo(text)) setConfirmEnd(false);
@@ -106,6 +116,14 @@ export function LiveClassroom({
       }
       if (isEndCommand(text)) {
         setConfirmEnd(true);
+        return;
+      }
+      if (s.calledOn && isDeferCommand(text)) {
+        park();
+        return;
+      }
+      if (!s.calledOn && s.mode === "guided" && isNextConceptCommand(text)) {
+        next();
         return;
       }
       if (!s.calledOn) {
@@ -156,6 +174,8 @@ export function LiveClassroom({
   const askedCount = Object.values(state.questions).filter((q) => q.calledOnAt).length;
   const lastTeacherLine = [...state.transcript].reverse().find((t) => t.speaker === "teacher");
   const error = live.error ?? speech.error;
+  const nextTitle = concepts[state.conceptIndex + 1]?.title;
+  const showMoveOn = state.suggestNextSeq != null && state.suggestNextSeq !== dismissedSuggestion && nextTitle && !calledOn;
 
   return (
     <div className="flex h-screen flex-col" style={{ "--accent": classroom.color } as React.CSSProperties}>
@@ -196,6 +216,42 @@ export function LiveClassroom({
                 startTimes={voiceForThis ? voice.startTimes : undefined}
                 speaking={voiceForThis ? voice.speaking : false}
               />
+            </div>
+          )}
+
+          {calledOn && calledStudent && (
+            <div className="mb-2 flex justify-end">
+              <button
+                type="button"
+                onClick={defer}
+                title={`${calledStudent.name} will raise it again at the next break`}
+                className="flex items-center gap-1.5 rounded-md px-2 py-1 text-small text-ink-muted hover:bg-panel-hover hover:text-ink"
+              >
+                <Undo2 size={14} strokeWidth={1.5} /> Come back to it
+              </button>
+            </div>
+          )}
+
+          {showMoveOn && (
+            <div className="anim-fade mb-3 flex items-center gap-3 rounded-lg border border-line bg-panel px-3 py-2 shadow-pop" role="status">
+              <p className="flex-1 text-small">
+                <span className="text-ink-muted">Sounds like you&apos;ve covered this. Move on to</span> {nextTitle}?
+                {speech.on && <span className="text-ink-muted"> (say “next concept”)</span>}
+              </p>
+              <button
+                type="button"
+                onClick={() => setDismissedSuggestion(state.suggestNextSeq)}
+                className="rounded-md px-2 py-1 text-small text-ink-muted hover:bg-panel-hover hover:text-ink"
+              >
+                Not yet
+              </button>
+              <button
+                type="button"
+                onClick={nextConcept}
+                className="flex items-center gap-1 rounded-md bg-ink px-2.5 py-1 text-small text-paper"
+              >
+                Move on <ArrowRight size={14} strokeWidth={1.5} />
+              </button>
             </div>
           )}
 
