@@ -4,7 +4,7 @@
  */
 import { sqliteTable, text, integer, real, primaryKey, uniqueIndex, index } from "drizzle-orm/sqlite-core";
 import { createId } from "@paralleldrive/cuid2";
-import { CLASSROOM_COLOR_NAMES } from "@/lib/palette";
+import type { ClassroomColor } from "@/lib/palette";
 import type { AvatarSpec, Persona } from "@/lib/students/types";
 import type { Locator } from "@/lib/material/types";
 import type { StudentBrief } from "@/lib/students/brief";
@@ -32,7 +32,8 @@ const updatedAt = () =>
 export const classrooms = sqliteTable("classrooms", {
   id: id(),
   name: text("name").notNull(),
-  color: text("color", { enum: CLASSROOM_COLOR_NAMES }).notNull(),
+  /** A palette name ("mint") or a custom "#rrggbb" hex. */
+  color: text("color").$type<ClassroomColor>().notNull(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

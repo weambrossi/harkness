@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { MaterialDto } from "@/app/api/classrooms/[classroomId]/material/route";
 import { Button } from "@/components/ui/button";
+import { LinkInput } from "./link-input";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { EmptyState, Panel } from "@/components/shell/page-container";
 import { ACCEPT_ATTRIBUTE, SUPPORTED_SUMMARY } from "@/lib/material/fileKinds";
@@ -90,6 +91,18 @@ export function MaterialManager({ classroomId, initial }: { classroomId: string;
     }
   }
 
+  async function importLink(url: string): Promise<string | undefined> {
+    const res = await fetch(`${base}/link`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ url }),
+    }).catch(() => null);
+    if (!res) return "Couldn't reach Harkness. Check it's still running and try again.";
+    if (!res.ok) return ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Couldn't import that link.";
+    await reload();
+    router.refresh();
+  }
+
   async function retry(id: string) {
     await fetch(`${base}/${id}`, { method: "POST" });
     await reload();
@@ -146,6 +159,8 @@ export function MaterialManager({ classroomId, initial }: { classroomId: string;
           </p>
         )}
       </div>
+
+      <LinkInput onAdd={importLink} label="Or add from a link" />
 
       {rejected.length > 0 && (
         <ul className="flex flex-col gap-1" role="alert">

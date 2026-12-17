@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Pencil, Play, Trash2 } from "lucide-react";
 import { deleteClassroomAction, renameClassroomAction } from "@/app/actions/classrooms";
 import { Highlighter } from "@/components/stationery/highlighter";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { FieldError, Input } from "@/components/ui/form";
 
@@ -64,7 +65,10 @@ export function ClassroomHeader({ id, name }: { id: string; name: string }) {
       )}
 
       {!editing && (
-        <div className="flex shrink-0 gap-1 pt-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1 pt-2">
+          <Link href={`/classrooms/${id}/sessions/new`} className={buttonVariants({ variant: "primary", size: "lg" })}>
+            <Play size={16} strokeWidth={2} /> Start teaching
+          </Link>
           <Button variant="text" size="sm" onClick={() => setEditing(true)}>
             <Pencil size={14} strokeWidth={1.5} /> Rename
           </Button>

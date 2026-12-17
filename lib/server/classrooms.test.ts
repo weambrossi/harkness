@@ -16,10 +16,15 @@ describe("classrooms", () => {
     expect(listClassrooms(db)).toHaveLength(0);
   });
 
-  it("rejects empty names and colours outside the palette", () => {
+  it("rejects empty names and colours that are neither palette names nor hex", () => {
     const db = createDb(":memory:");
     expect(() => createClassroom({ name: "   ", color: "blue" }, db)).toThrow();
-    // @ts-expect-error testing runtime validation
     expect(() => createClassroom({ name: "Bio", color: "teal" }, db)).toThrow();
+    expect(() => createClassroom({ name: "Bio", color: "#12345" }, db)).toThrow();
+  });
+
+  it("accepts custom hex colours and stores them lowercased", () => {
+    const db = createDb(":memory:");
+    expect(createClassroom({ name: "Bio", color: "#3A7BD5" }, db).color).toBe("#3a7bd5");
   });
 });

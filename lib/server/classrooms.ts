@@ -4,11 +4,17 @@ import { z } from "zod";
 import { classrooms } from "@/db/schema";
 import { getDb, type Db } from "@/lib/server/db";
 import { deleteUploadFolder } from "@/lib/server/files";
-import { CLASSROOM_COLOR_NAMES } from "@/lib/palette";
+import { normalizeColor } from "@/lib/palette";
 
 export const ClassroomInputSchema = z.object({
   name: z.string().trim().min(1, "Give the classroom a name.").max(80, "Keep the name under 80 characters."),
-  color: z.enum(CLASSROOM_COLOR_NAMES, { message: "Pick a colour from the palette." }),
+  color: z
+    .string()
+    .transform((v, ctx) => {
+      const c = normalizeColor(v);
+      if (!c) ctx.addIssue({ code: "custom", message: "Pick a palette colour or a hex colour like #3a7bd5." });
+      return c ?? z.NEVER;
+    }),
 });
 
 export function listClassrooms(db: Db = getDb()) {

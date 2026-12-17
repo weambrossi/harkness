@@ -1,5 +1,6 @@
 import type { ComponentPropsWithoutRef, ElementType } from "react";
 import { seededTilt } from "@/lib/seededTilt";
+import { needsLightInk } from "@/lib/palette";
 import { cn } from "@/lib/utils";
 
 type StickyNoteProps<T extends ElementType> = {
@@ -20,10 +21,17 @@ export function StickyNote<T extends ElementType = "div">({
   ...rest
 }: StickyNoteProps<T>) {
   const Component = (as ?? "div") as ElementType;
+  // Dark custom colours show at full strength with white text, in both themes.
+  const dark = needsLightInk(color);
   return (
     <Component
       className={cn("sticky-note block p-5", className)}
-      style={{ "--card": color, "--tilt": `${seededTilt(seed)}deg`, ...style }}
+      style={{
+        "--card": color,
+        "--tilt": `${seededTilt(seed)}deg`,
+        ...(dark ? { "--tint": "100%", "--sticky-ink": "#ffffff" } : {}),
+        ...style,
+      }}
       {...rest}
     />
   );
