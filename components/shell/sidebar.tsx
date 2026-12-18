@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Home, Plus } from "lucide-react";
+import { History, Home, Plus } from "lucide-react";
 import { NavLink } from "./nav-link";
 import { MobileNav } from "./mobile-nav";
 import { SidebarFooter } from "./sidebar-footer";
@@ -61,6 +61,15 @@ function NavContents({ classrooms }: { classrooms: SidebarClassroom[] }) {
           </PlainIcon>
           New classroom
         </NavLink>
+
+        <div className="mt-4">
+          <NavLink href="/activity">
+            <Chip color="var(--pop-blue)">
+              <History {...icon} />
+            </Chip>
+            Activity
+          </NavLink>
+        </div>
       </nav>
 
       <SidebarFooter />
