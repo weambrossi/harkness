@@ -88,7 +88,7 @@ export default async function MaterialViewerPage({
           {view === "outline" && (
             <>
               {target && !notes?.topics.some((t) => t.sources.includes(target.id)) && (
-                <section id={`c-${target.id}`} className="scroll-mt-24 rounded-lg bg-[color-mix(in_srgb,var(--accent)_22%,var(--panel))] px-6 py-5">
+                <section id={`c-${target.id}`} className="scroll-mt-24 bg-[color-mix(in_srgb,var(--accent)_22%,var(--panel))] px-6 py-5">
                   <p className="mb-2 text-h3">From the original, {locatorLabel(target.locator).toLowerCase()}</p>
                   <ChunkText chunk={target} mono={mono} />
                 </section>
@@ -100,7 +100,7 @@ export default async function MaterialViewerPage({
 
           {view === "agents" &&
             (notes ? (
-              <pre tabIndex={0} className="overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-line bg-panel px-6 py-5 font-mono text-small">
+              <pre tabIndex={0} className="overflow-x-auto whitespace-pre-wrap break-words pixel-frame bg-panel px-6 py-5 font-mono text-small">
                 {JSON.stringify(
                   { file: material.filename, subject: notes.subject, topics: notes.topics.map((t) => agentTopic(t, found(t.sources, locators))) },
                   null,
@@ -118,7 +118,7 @@ export default async function MaterialViewerPage({
                 <img
                   src={`/api/classrooms/${classroomId}/material/${materialId}`}
                   alt={material.filename}
-                  className="max-h-[480px] w-full rounded-lg border border-line bg-panel object-contain"
+                  className="max-h-[480px] w-full pixel-frame bg-panel object-contain"
                 />
               )}
               <Panel className="divide-y divide-line">

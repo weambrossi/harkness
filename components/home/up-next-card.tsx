@@ -2,9 +2,10 @@ import Link from "next/link";
 import { ArrowRight, BookOpen, CalendarDays, Play } from "lucide-react";
 import { ClassPeek } from "@/components/avatars/class-peek";
 import { StickyNote } from "@/components/stationery/sticky-note";
+import { buttonVariants } from "@/components/ui/button";
 import { daysAgo } from "@/lib/daysAgo";
 import type { UpNext } from "@/lib/home/plan";
-import { colorHex, needsLightInk } from "@/lib/palette";
+import { colorHex } from "@/lib/palette";
 import type { AvatarSpec } from "@/lib/students/types";
 
 type Content = { title: string; detail: string | null; when: string | null; action: { label: string; href: string } };
@@ -50,24 +51,22 @@ export function UpNextCard({ upNext, students }: { upNext: UpNext; students: { i
   const { classroom } = upNext;
   const { title, detail, when, action } = contentOf(upNext);
   const color = colorHex(classroom.color);
-  const lightInk = needsLightInk(color);
   const ActionIcon = upNext.kind === "setup" ? ArrowRight : Play;
 
   return (
     <StickyNote
       as="section"
       aria-labelledby="up-next"
-      seed={classroom.id}
       color={color}
       // The focus ring sits on the card's colour, so it takes the card's ink.
       style={{ "--focus": "var(--sticky-ink)" } as React.CSSProperties}
       className="sticky-note-still flex flex-col justify-between gap-x-6 p-0 px-6 pt-6 sm:px-9 sm:pt-7 lg:flex-row"
     >
       <div className="min-w-0 pb-6 lg:flex-1 lg:pb-8">
-        <p className="inline-flex h-8 items-center rounded-full bg-white px-4 text-label font-semibold text-[#1b2233]">Up next</p>
+        <p className="inline-flex h-8 items-center bg-[#fffaec] px-4 text-label text-sticky-ink">Up next</p>
         <h2
           id="up-next"
-          className="mt-4 text-balance break-words font-display text-[30px] font-bold leading-[1.1] tracking-[-0.03em] sm:text-[42px]"
+          className="mt-4 text-balance break-words font-display text-[38px] leading-none sm:text-[50px]"
         >
           {title}
         </h2>
@@ -91,8 +90,7 @@ export function UpNextCard({ upNext, students }: { upNext: UpNext; students: { i
       <div className="flex flex-wrap items-end justify-between gap-x-4 lg:flex-col lg:flex-nowrap lg:gap-y-6 lg:pt-10">
         <Link
           href={action.href}
-          className="mb-6 inline-flex h-14 items-center gap-2.5 whitespace-nowrap rounded-full px-6 text-[18px] font-semibold transition-transform duration-150 hover:-translate-y-px sm:px-7 lg:mb-0"
-          style={lightInk ? { background: "#fff", color: "#1b2233" } : { background: "#1b2233", color: "#fff" }}
+          className={buttonVariants({ variant: "dark", size: "xl", className: "mb-6 lg:mb-0" })}
         >
           <ActionIcon size={18} strokeWidth={2} aria-hidden /> {action.label}
         </Link>

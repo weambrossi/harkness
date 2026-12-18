@@ -93,7 +93,7 @@ function HomeHeader({ id, name }: { id: string; name: string }) {
           <FieldError>{error}</FieldError>
         </form>
       ) : (
-        <h1 className="min-w-0 break-words text-h1 text-ink">{name}</h1>
+        <h1 className="wall-title min-w-0 break-words text-h1 text-ink">{name}</h1>
       )}
 
       {!editing && (
@@ -101,7 +101,7 @@ function HomeHeader({ id, name }: { id: string; name: string }) {
           label="Classroom options"
           align="end"
           className="w-48"
-          triggerClassName="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-panel text-ink transition-colors duration-150 hover:bg-panel-hover"
+          triggerClassName="flex h-11 w-11 items-center justify-center pixel-frame bg-panel text-ink transition-colors duration-150 hover:bg-panel-hover"
           trigger={<Ellipsis size={20} strokeWidth={2} aria-hidden />}
         >
           {(close) => (

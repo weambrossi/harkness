@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, Flag, Loader2, Play, Repeat2, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Loader2, Play } from "lucide-react";
 import { Avatar } from "@/components/avatars/avatar";
+import { Coin, PixelIcon } from "@/components/library/pixel-art";
 import { buttonVariants } from "@/components/ui/button";
 import { MASTERY_LABEL } from "@/lib/classrooms/mastery";
-import { roadStops } from "@/lib/classrooms/road";
+import { ROAD_GAP, roadStops } from "@/lib/classrooms/road";
 import { daysAgo } from "@/lib/daysAgo";
 import type { Rating } from "@/lib/scoring/strength";
 import type { AvatarSpec } from "@/lib/students/types";
@@ -29,19 +30,19 @@ export type RoadConcept = {
 };
 
 /** Each tier has its own shape, so colour is never the only signal. */
-const TIER: Record<Rating, { icon: LucideIcon; stop: string; chip: string }> = {
-  weak: { icon: TriangleAlert, stop: "road-stop-weak", chip: "bg-mastery-weak text-mastery-weak-ink" },
-  okay: { icon: Repeat2, stop: "road-stop-okay", chip: "bg-mastery-okay text-mastery-okay-ink" },
-  strong: { icon: Check, stop: "road-stop-strong", chip: "bg-mastery-strong text-mastery-strong-ink" },
+const TIER: Record<Rating, { stop: string; chip: string }> = {
+  weak: { stop: "road-stop-weak", chip: "bg-mastery-weak text-mastery-weak-ink" },
+  okay: { stop: "road-stop-okay", chip: "bg-mastery-okay text-mastery-okay-ink" },
+  strong: { stop: "road-stop-strong", chip: "bg-mastery-strong text-mastery-strong-ink" },
 };
-const CHIP = "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-small font-medium";
+const CHIP = "inline-flex h-6 items-center gap-1.5 px-2.5 text-small font-medium";
 
 function MasteryChip({ rating }: { rating: Rating | "untaught" }) {
   if (rating === "untaught") return <span className={cn(CHIP, "border border-line text-ink-muted")}>{MASTERY_LABEL.untaught}</span>;
-  const { icon: Icon, chip } = TIER[rating];
+  const { chip } = TIER[rating];
   return (
     <span className={cn(CHIP, chip)}>
-      <Icon size={14} strokeWidth={2.5} aria-hidden /> {MASTERY_LABEL[rating]}
+      <PixelIcon name={rating} scale={1.5} /> {MASTERY_LABEL[rating]}
     </span>
   );
 }
@@ -66,7 +67,7 @@ function ConceptCard({ concept: c, classroomId, details }: { concept: RoadConcep
     c.lastTaughtAt && `Last taught ${daysAgo(c.lastTaughtAt)}`,
   ].filter(Boolean);
   return (
-    <div className={cn("anim-fade flex flex-col rounded-lg border border-line bg-panel shadow-pop", details ? "gap-3 p-4" : "gap-2 px-4 py-3")}>
+    <div className={cn("anim-fade flex flex-col pixel-pop bg-panel ", details ? "gap-3 p-4" : "gap-2 px-4 py-3")}>
       <p className="text-h3">{c.title}</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {(c.rating !== "untaught" || !c.scoring) && <MasteryChip rating={c.rating} />}
@@ -112,12 +113,14 @@ function ConceptCard({ concept: c, classroomId, details }: { concept: RoadConcep
   );
 }
 
-// Match .road-stop in globals.css.
-const STOP = 72;
-const STOP_FACE = 60;
+/** Art pixels to CSS: stops are placed on the same grid the library is drawn on. */
+const px = (n: number) => `calc(var(--px) * ${n})`;
+/** From a stop's centre to the edge of its coin, and the coin's height. */
+const COIN_EDGE = 22;
 
 /**
- * The class's concepts as stops on a narrow winding road, coloured by mastery.
+ * The class's concepts as stops on a carpet winding through the library, coloured by mastery.
+ * The carpet itself is drawn by LibraryCanvas under the element marked data-road.
  * Hovering a stop gives a quick read; clicking, tapping or Enter opens its details.
  */
 export function ConceptRoad({
@@ -162,17 +165,16 @@ export function ConceptRoad({
   const end = stops[concepts.length];
 
   return (
-    <div ref={root} className="relative mx-auto w-full max-w-[480px]" style={{ height: end.y + STOP / 2 + 8 }}>
+    <div ref={root} data-road className="relative w-full" style={{ height: px(end.y + ROAD_GAP / 2) }}>
       <ol>
         {concepts.map((c, i) => {
           const { x, y } = stops[i];
-          // Labels sit on the inside of the bend, which keeps the road narrow.
-          const labelRight = x <= 0;
+          // Labels sit outside the bend, clear of the carpet; on phones there's only room inside it.
+          const left = x < 0;
           const open = preview?.id === c.id;
           const cardId = `${cardPrefix}-${c.id}`;
           const next = i === nextIndex;
           const tier = c.rating === "untaught" ? null : TIER[c.rating];
-          const TierIcon = tier?.icon;
           const pinned = open && preview.pinned;
           return (
             <li
@@ -200,40 +202,32 @@ export function ConceptRoad({
                 onClick={() => {
                   setPreview((current) => current?.id === c.id && current.pinned ? null : { id: c.id, pinned: true });
                 }}
-                className={cn("group absolute flex items-center", next ? "gap-5" : "gap-3", labelRight ? "text-left" : "flex-row-reverse text-right")}
-                style={{
-                  top: y - STOP / 2,
-                  height: STOP,
-                  ...(labelRight
-                    ? { left: `calc(50% + ${x - STOP / 2}px)`, maxWidth: `calc(50% + ${STOP / 2 - x}px)` }
-                    : { right: `calc(50% - ${x + STOP / 2}px)`, maxWidth: `calc(50% + ${x + STOP / 2}px)` }),
-                }}
+                className={cn(
+                  "group absolute flex items-center gap-3",
+                  left ? "road-left min-[60rem]:flex-row-reverse" : "road-right flex-row-reverse min-[60rem]:flex-row",
+                )}
+                style={{ top: px(y - COIN_EDGE), height: px(COIN_EDGE * 2), "--stop-x": px(x) } as React.CSSProperties}
               >
-                <span
-                  className={cn("road-stop relative", tier ? tier.stop : "road-stop-todo", next && "road-stop-next")}
-                >
+                <span className={cn("road-stop relative", tier ? tier.stop : "road-stop-todo", next && "road-stop-next")}>
                   {next && walker && (
-                    <span className={cn("absolute -bottom-1 max-sm:[zoom:0.8]", labelRight ? "right-full mr-3" : "left-full ml-3")} aria-hidden>
-                      <Avatar avatar={walker} name="" size={60} state="happy" showBadge={false} />
+                    <span className={cn("absolute bottom-0 max-[60rem]:hidden", left ? "left-full" : "right-full")} aria-hidden>
+                      <Avatar avatar={walker} name="" size={72} state="happy" showBadge={false} />
                     </span>
                   )}
-                  {TierIcon ? (
-                    <TierIcon size={28} strokeWidth={3} aria-hidden />
-                  ) : next ? (
-                    <Play size={26} fill="currentColor" className="relative" aria-hidden />
-                  ) : (
-                    <span className="font-display text-[24px] font-bold" aria-hidden>
-                      {i + 1}
-                    </span>
-                  )}
+                  <Coin
+                    tier={c.rating}
+                    next={next}
+                    icon={c.rating !== "untaught" ? c.rating : next ? "play" : undefined}
+                    number={c.rating === "untaught" && !next ? i + 1 : undefined}
+                  />
                 </span>
-                <span className="min-w-0">
-                  <span className="line-clamp-3 text-balance text-[16px] font-semibold leading-5 decoration-2 underline-offset-4 group-hover:underline">
+                <span className="pixel-frame min-w-0 bg-paper px-3 py-1.5 text-left text-ink">
+                  <span className="line-clamp-3 text-balance font-display text-[20px] leading-[21px] decoration-2 underline-offset-4 group-hover:underline sm:text-[22px] sm:leading-[23px]">
                     {c.title}
                   </span>
                   {(next || c.scoring) && (
-                    <span className={cn("mt-1 flex items-center gap-2 text-small text-ink-muted", !labelRight && "justify-end")}>
-                      {next && <span className="rounded-full bg-ink px-2 font-medium text-paper">Next</span>}
+                    <span className="mt-1 flex items-center gap-2 text-small text-ink-muted">
+                      {next && <span className="bg-pop-yellow px-2 font-display text-[18px] leading-[21px] text-sticky-ink">Next</span>}
                       {c.scoring && "Scoring…"}
                     </span>
                   )}
@@ -245,7 +239,7 @@ export function ConceptRoad({
                   id={cardId}
                   // The padding bridges the space below the stop so the pointer can enter the card.
                   className="absolute w-[min(320px,100%)] pt-3"
-                  style={{ top: y + STOP / 2, left: `clamp(0px, calc(50% + ${x - 160}px), calc(100% - min(320px,100%)))` }}
+                  style={{ top: px(y + 16), left: `clamp(0px, calc(50% + ${px(x)} - 160px), calc(100% - min(320px,100%)))` }}
                 >
                   <ConceptCard concept={c} classroomId={classroomId} details={preview.pinned} />
                 </div>
@@ -255,12 +249,8 @@ export function ConceptRoad({
         })}
       </ol>
 
-      <span
-        aria-hidden
-        className="road-stop road-stop-todo absolute"
-        style={{ left: `calc(50% + ${end.x - STOP / 2}px)`, top: end.y - STOP_FACE / 2 }}
-      >
-        <Flag size={26} strokeWidth={2.5} />
+      <span aria-hidden className="road-stop absolute" style={{ left: `calc(50% + ${px(end.x - COIN_EDGE)})`, top: px(end.y - 16) }}>
+        <Coin tier="untaught" icon="flag" />
       </span>
     </div>
   );

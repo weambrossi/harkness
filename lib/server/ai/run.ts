@@ -31,6 +31,10 @@ export type RunJobOptions<S extends z.ZodType> = {
   messages?: ModelMessage[];
   timeoutMs?: number;
   temperature?: number;
+  /** Cap on the answer. OpenRouter holds credit for the whole allowance up front, so a sane cap matters on a low balance. */
+  maxOutputTokens?: number;
+  /** "none" skips thinking before answering, for live calls. Default: the model decides. */
+  effort?: "none";
   /** Stream the answer: called with everything written so far, unvalidated. */
   onPartial?: (partial: DeepPartial<z.infer<S>>) => void;
   /** Test hook: use this model instead of OpenRouter. */
@@ -48,7 +52,7 @@ export type RunJobResult<T> = {
 export class AiJobError extends Error {
   constructor(
     public readonly job: AiJobName,
-    public readonly kind: "timeout" | "invalid_output" | "provider",
+    public readonly kind: "timeout" | "invalid_output" | "credits" | "provider",
     message: string,
     options?: { cause?: unknown },
   ) {
@@ -99,6 +103,8 @@ export async function runJob<S extends z.ZodType>(opts: RunJobOptions<S>): Promi
       ...(opts.messages ? { messages: opts.messages } : { prompt: opts.prompt ?? "" }),
       output: Output.object({ schema: opts.schema }),
       temperature: opts.temperature,
+      maxOutputTokens: opts.maxOutputTokens,
+      ...(opts.effort ? { providerOptions: { openrouter: { reasoning: { effort: opts.effort } } } } : {}),
       timeout: opts.timeoutMs,
       maxRetries: 1,
     };
@@ -147,6 +153,7 @@ async function streamJob<T>(request: Parameters<typeof streamText>[0], onPartial
 function classify(error: unknown): AiJobError["kind"] {
   const name = error instanceof Error ? error.name : "";
   const message = error instanceof Error ? error.message : String(error);
+  if ((error as { statusCode?: number })?.statusCode === 402 || /available credits|insufficient credits|add credits/i.test(message)) return "credits";
   if (name === "AbortError" || name === "TimeoutError" || /timeout|aborted/i.test(message)) return "timeout";
   if (/NoObjectGenerated|NoOutputGenerated|TypeValidation|JSONParse/i.test(name + message)) return "invalid_output";
   return "provider";

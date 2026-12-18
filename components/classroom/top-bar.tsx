@@ -38,7 +38,7 @@ export function TopBar({
   return (
     <header className="relative z-30 flex h-12 shrink-0 items-center gap-2 border-b border-line bg-panel px-3 sm:gap-4 sm:px-4">
       <div className="flex min-w-0 items-center gap-2">
-        <span aria-hidden className="h-3.5 w-1.5 shrink-0 rounded-[2px]" style={{ background: classroom.color }} />
+        <span aria-hidden className="h-3.5 w-1.5 shrink-0" style={{ background: classroom.color }} />
         <span className="truncate font-medium">{classroom.name}</span>
       </div>
 
@@ -49,7 +49,7 @@ export function TopBar({
             aria-label="Previous concept"
             disabled={conceptIndex === 0}
             onClick={() => onConcept(conceptIndex - 1)}
-            className="rounded-md p-1 text-ink-muted hover:bg-panel-hover hover:text-ink disabled:opacity-30"
+            className="p-1 text-ink-muted hover:bg-panel-hover hover:text-ink disabled:opacity-30"
           >
             <ChevronLeft size={16} strokeWidth={1.5} />
           </button>
@@ -64,7 +64,7 @@ export function TopBar({
             aria-label="Next concept"
             disabled={conceptIndex >= conceptCount - 1}
             onClick={() => onConcept(conceptIndex + 1)}
-            className="rounded-md p-1 text-ink-muted hover:bg-panel-hover hover:text-ink disabled:opacity-30"
+            className="p-1 text-ink-muted hover:bg-panel-hover hover:text-ink disabled:opacity-30"
           >
             <ChevronRight size={16} strokeWidth={1.5} />
           </button>
@@ -80,7 +80,7 @@ export function TopBar({
             onClick={sound.toggle}
             aria-label={sound.on ? "Mute student voices" : "Unmute student voices"}
             title={sound.on ? "Mute student voices" : "Unmute student voices"}
-            className="rounded-md p-1.5 text-ink-muted hover:bg-panel-hover hover:text-ink"
+            className="p-1.5 text-ink-muted hover:bg-panel-hover hover:text-ink"
           >
             {sound.on ? <Volume2 size={16} strokeWidth={1.5} /> : <VolumeX size={16} strokeWidth={1.5} />}
           </button>

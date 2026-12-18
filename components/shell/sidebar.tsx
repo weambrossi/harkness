@@ -29,7 +29,7 @@ export function Wordmark({ size = 40 }: { size?: number }) {
   return (
     <Link href="/" className="flex min-w-0 items-center gap-2.5 text-ink" aria-label="Harkness home">
       <Mascot size={size} />
-      <span className="font-display text-[24px] font-bold leading-none tracking-[-0.03em]">Harkness</span>
+      <span className="font-display text-[31px] leading-none">Harkness</span>
     </Link>
   );
 }
@@ -46,11 +46,11 @@ function NavContents({ classrooms }: { classrooms: SidebarClassroom[] }) {
           Home
         </NavLink>
 
-        <div className="px-2 pb-1 pt-5 text-label text-ink-muted">Classrooms</div>
+        <div className="px-2 pb-1 pt-5 text-small text-ink-muted">Classrooms</div>
         {classrooms.map((c) => (
           <NavLink key={c.id} href={`/classrooms/${c.id}`}>
             <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center">
-              <span className="h-3 w-3 rounded-full" style={{ background: colorHex(c.color) }} />
+              <span className="h-3 w-3" style={{ background: colorHex(c.color) }} />
             </span>
             <span className="truncate">{c.name}</span>
           </NavLink>
@@ -84,7 +84,7 @@ function NavContents({ classrooms }: { classrooms: SidebarClassroom[] }) {
 export function Sidebar({ classrooms }: { classrooms: SidebarClassroom[] }) {
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-panel md:flex">
+      <aside className="sticky top-0 hidden h-screen w-[246px] shrink-0 flex-col border-r-[6px] border-frame bg-panel md:flex">
         <div className="px-4 pb-5 pt-5">
           <Wordmark />
         </div>

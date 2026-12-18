@@ -44,6 +44,8 @@ export default async function ReportPage({ params }: PageProps<"/classrooms/[cla
           status={session.status === "scoring_failed" ? "failed" : "scoring"}
           error={session.scoringError}
           sessionId={sessionId}
+          students={bundle.students.map((s) => ({ id: s.studentId, name: s.snapshot.name, avatar: s.snapshot.avatar }))}
+          askers={[...new Set(listSessionQuestions(sessionId).filter((q) => q.calledOnAt != null).map((q) => q.studentId))]}
         />
       </div>
     );

@@ -50,7 +50,7 @@ export function WhiteboardPanel({
         <button
           type="button"
           onClick={onOpen}
-          className="fixed right-0 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-2 rounded-l-md border border-r-0 border-line bg-panel px-2 py-4 text-small text-ink-muted shadow-pop hover:text-ink max-sm:hidden"
+          className="fixed right-0 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-2 border border-r-0 border-line bg-panel px-2 py-4 text-small text-ink-muted shadow-pop hover:text-ink max-sm:hidden"
           aria-label="Open whiteboard"
         >
           <PenLine size={16} strokeWidth={1.5} />
@@ -81,14 +81,14 @@ export function WhiteboardPanel({
                   onClick={() => onStudentClick(s.id)}
                   title={raised ? `Call on ${s.name}` : s.name}
                   aria-label={raised ? `Call on ${s.name}` : s.name}
-                  className={cn("rounded-md p-0.5", raised && canCall && "hover:bg-panel-hover")}
+                  className={cn(" p-0.5", raised && canCall && "hover:bg-panel-hover")}
                 >
                   <Avatar avatar={s.avatar} state={s.state} name={s.name} size={30} />
                 </button>
               );
             })}
           </div>
-          <button type="button" onClick={onClose} aria-label="Close whiteboard" className="flex h-11 w-11 items-center justify-center rounded-md text-ink-muted hover:bg-panel-hover hover:text-ink sm:h-auto sm:w-auto sm:p-1">
+          <button type="button" onClick={onClose} aria-label="Close whiteboard" className="flex h-11 w-11 items-center justify-center text-ink-muted hover:bg-panel-hover hover:text-ink sm:h-auto sm:w-auto sm:p-1">
             <X size={16} strokeWidth={1.5} />
           </button>
         </div>

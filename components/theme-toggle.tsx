@@ -15,7 +15,7 @@ export function ThemeToggle() {
   const [choice, select] = useThemeChoice();
 
   return (
-    <div role="radiogroup" aria-label="Theme" className="flex gap-1 rounded-full border border-line p-0.5">
+    <div role="radiogroup" aria-label="Theme" className="flex gap-1 border border-line p-0.5">
       {THEME_OPTIONS.map(({ value, label, Icon }) => (
         <button
           key={value}
@@ -26,7 +26,7 @@ export function ThemeToggle() {
           title={label}
           onClick={() => select(value)}
           className={cn(
-            "flex h-7 flex-1 items-center justify-center rounded-full text-ink-muted transition-colors duration-150",
+            "flex h-7 flex-1 items-center justify-center text-ink-muted transition-colors duration-150",
             choice === value ? "bg-panel-hover text-ink" : "hover:text-ink",
           )}
         >

@@ -2,14 +2,18 @@ import type { ReactNode } from "react";
 import { Mascot } from "@/components/brand/mascot";
 import { cn } from "@/lib/utils";
 
-/** Centred content column on the graph paper (max ~960px). */
+/** A page: one parchment sheet laid over the library (max 960px). `data-sheet` tells the library where not to draw. */
 export function PageContainer({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("mx-auto w-full max-w-[960px] px-5 py-8 sm:px-8 sm:py-12", className)}>{children}</div>;
+  return (
+    <div data-sheet className={cn("sheet px-5 py-8 sm:px-10 sm:py-11", className)}>
+      {children}
+    </div>
+  );
 }
 
-/** Plain white panel with big soft corners. */
+/** A lighter card on the sheet, in a timber frame. */
 export function Panel({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("rounded-lg border border-line bg-panel", className)}>{children}</div>;
+  return <div className={cn("pixel-frame bg-panel", className)}>{children}</div>;
 }
 
 /** Empty state: the mascot, a display headline, and an action. */

@@ -27,7 +27,7 @@ export function ProgressLog({ lines, className }: { lines: ProgressLine[]; class
         const el = e.currentTarget;
         follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
       }}
-      className={cn("flex max-h-72 flex-col gap-3 overflow-y-auto rounded-md bg-paper px-4 py-3", className)}
+      className={cn("flex max-h-72 flex-col gap-3 overflow-y-auto bg-paper px-4 py-3", className)}
     >
       {lines.length === 0 && <li className="text-small text-ink-muted">Waiting for its turn…</li>}
       {lines.map((l) => (

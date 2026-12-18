@@ -4,9 +4,7 @@ import { Pencil } from "lucide-react";
 import { METRIC_LABELS, type Metric } from "@/lib/scoring/metrics";
 import { nextConceptIndex } from "@/lib/classrooms/road";
 import { isReadingMaterial, setupHiddenCookie } from "@/lib/classrooms/setup";
-import { needsLightInk } from "@/lib/palette";
 import { briefStatuses, ensureBriefs } from "@/lib/server/briefs";
-import { getClassroom } from "@/lib/server/classrooms";
 import { ensureConceptsQueued } from "@/lib/server/concepts/pipeline";
 import { listConcepts } from "@/lib/server/concepts/queries";
 import { listMaterials } from "@/lib/server/material/service";
@@ -16,6 +14,7 @@ import { sessionHistory } from "@/lib/server/session/history";
 import { endAbandonedSessions } from "@/lib/server/session/live";
 import { listPresets, listSavedStudents, listStudents, toPickView } from "@/lib/server/students";
 import { ConceptRoad } from "@/components/classrooms/concept-road";
+import { LibraryCanvas } from "@/components/library/library-canvas";
 import { RefreshWhile } from "@/components/classrooms/refresh-while";
 import { StartCard } from "@/components/classrooms/start-card";
 import { Panel } from "@/components/shell/page-container";
@@ -28,7 +27,6 @@ const day = (d: Date) => d.toLocaleDateString(undefined, { month: "short", day: 
 /** A classroom's home: what to teach next, the concept road, and how past classes went. */
 export default async function ClassroomHome({ params }: PageProps<"/classrooms/[classroomId]">) {
   const { classroomId } = await params;
-  const classroom = getClassroom(classroomId)!;
   const base = `/classrooms/${classroomId}`;
 
   ensureConceptsQueued(classroomId);
@@ -80,107 +78,108 @@ export default async function ClassroomHome({ params }: PageProps<"/classrooms/[
         : null;
 
   return (
-    <div className="flex flex-col gap-10">
+    <>
       <RefreshWhile active={reading || history.some((h) => h.session.status === "ended" || h.session.status === "scoring")} />
-      <StartCard
-        classroomId={classroomId}
-        title={title}
-        action={action}
-        busy={!next && reading}
-        lightInk={needsLightInk(classroom.color)}
-        students={students.map((s) => ({
-          id: s.id,
-          settings: {
-            name: s.name,
-            avatar: s.avatar,
-            persona: s.persona,
-            personaNotes: s.personaNotes,
-            knowledgeLevel: s.knowledgeLevel,
-            voiceId: s.voiceId,
-          },
-        }))}
-        materials={materials.map((m) => ({ id: m.id, filename: m.filename, kind: m.kind }))}
-        presets={listPresets().map(toPickView)}
-        saved={listSavedStudents().map(toPickView)}
-      />
+      {/* With concepts this page is the library itself; data-library takes away the sheet (globals.css). */}
+      {concepts.length > 0 && <LibraryCanvas key={concepts.length} stops={concepts.length + 1} />}
+      <div className={concepts.length ? "classroom-grid" : undefined} data-library={concepts.length ? "" : undefined}>
+        <StartCard
+          classroomId={classroomId}
+          title={title}
+          action={action}
+          busy={!next && reading}
+          students={students.map((s) => ({
+            id: s.id,
+            settings: {
+              name: s.name,
+              avatar: s.avatar,
+              persona: s.persona,
+              personaNotes: s.personaNotes,
+              knowledgeLevel: s.knowledgeLevel,
+              voiceId: s.voiceId,
+            },
+          }))}
+          materials={materials.map((m) => ({ id: m.id, filename: m.filename, kind: m.kind }))}
+          presets={listPresets().map(toPickView)}
+          saved={listSavedStudents().map(toPickView)}
+        />
 
-      {concepts.length > 0 && (
-        <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_260px]">
-          <section aria-labelledby="road" className="min-w-0">
-            <div className="mb-8 flex items-center gap-2">
-              <h2 id="road" className="text-h2">
+        {history.length > 0 && (
+          <aside className="classroom-notes">
+            <Panel className="bg-paper p-5">
+              <h2 className="text-h2">Past classes</h2>
+              <ul className="mt-2 divide-y divide-line">
+                {history.slice(0, SHOWN).map(({ session: s, report }) => (
+                  <li key={s.id}>
+                    <Link
+                      href={s.status === "live" ? `/live/${s.id}` : `${base}/sessions/${s.id}/report`}
+                      className="flex min-h-11 items-center justify-between gap-3 hover:underline"
+                    >
+                      <span className="font-medium">{day(s.startedAt)}</span>
+                      {report ? (
+                        <span className="font-display text-[28px]">{report.overall}</span>
+                      ) : (
+                        <span className="text-small text-ink-muted">
+                          {s.status === "live" ? "In progress" : s.status === "scoring_failed" ? "Not scored" : "Scoring…"}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {history.length > SHOWN && (
+                <Link href={`${base}/sessions`} className="mt-2 flex min-h-11 items-center text-body font-medium underline underline-offset-4">
+                  See all {history.length}
+                </Link>
+              )}
+            </Panel>
+
+            {latest?.report && (
+              <Panel className="bg-paper p-5">
+                <h2 className="text-h2">Your last scores</h2>
+                <dl className="mt-2 flex flex-col gap-2">
+                  {METRICS.filter((m) => latest.report![m] >= 0).map((m) => (
+                    <div key={m}>
+                      <div className="flex justify-between gap-3">
+                        <dt>{METRIC_LABELS[m].label}</dt>
+                        <dd className="font-semibold tabular-nums">{latest.report![m]}</dd>
+                      </div>
+                      <div className="h-2 overflow-hidden bg-line" aria-hidden>
+                        <div className="h-full bg-accent" style={{ width: `${latest.report![m]}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </dl>
+                <Link href={`${base}/progress`} className="mt-3 flex min-h-11 items-center text-body font-medium underline underline-offset-4">
+                  See progress
+                </Link>
+              </Panel>
+            )}
+          </aside>
+        )}
+
+        {concepts.length > 0 && (
+          <section id="road" aria-labelledby="road-title" className="classroom-road scroll-mt-6">
+            <div className="pixel-frame mx-auto mb-3 flex w-fit items-center gap-3 bg-paper py-1 pl-4 pr-1 text-ink">
+              <h2 id="road-title" className="text-h2">
                 Concepts
               </h2>
+              <p className="text-small text-ink-muted">
+                {progress.taught} of {progress.total} taught
+              </p>
               <Link
                 href={`${base}/concepts`}
                 aria-label="Edit concepts"
                 title="Edit concepts"
-                className="flex h-11 w-11 items-center justify-center rounded-full text-ink-muted transition-colors duration-150 hover:bg-panel hover:text-ink"
+                className="flex h-11 w-11 items-center justify-center text-ink-muted transition-colors duration-150 hover:bg-panel-hover hover:text-ink"
               >
                 <Pencil size={16} strokeWidth={2} aria-hidden />
               </Link>
-              <p className="ml-auto text-body text-ink-muted">
-                {progress.taught} of {progress.total} taught
-              </p>
             </div>
             <ConceptRoad classroomId={classroomId} concepts={concepts} nextIndex={nextIndex} walker={students[0]?.avatar ?? null} />
           </section>
-
-          {history.length > 0 && (
-            <aside className="flex flex-col gap-4 lg:sticky lg:top-6">
-              <Panel className="p-5">
-                <h2 className="text-h2">Past classes</h2>
-                <ul className="mt-2 divide-y divide-line">
-                  {history.slice(0, SHOWN).map(({ session: s, report }) => (
-                    <li key={s.id}>
-                      <Link
-                        href={s.status === "live" ? `/live/${s.id}` : `${base}/sessions/${s.id}/report`}
-                        className="flex min-h-14 items-center justify-between gap-3 hover:underline"
-                      >
-                        <span className="font-medium">{day(s.startedAt)}</span>
-                        {report ? (
-                          <span className="font-display text-[24px] font-bold">{report.overall}</span>
-                        ) : (
-                          <span className="text-small text-ink-muted">
-                            {s.status === "live" ? "In progress" : s.status === "scoring_failed" ? "Not scored" : "Scoring…"}
-                          </span>
-                        )}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-                {history.length > SHOWN && (
-                  <Link href={`${base}/sessions`} className="mt-2 flex min-h-11 items-center text-body font-medium underline underline-offset-4">
-                    See all {history.length}
-                  </Link>
-                )}
-              </Panel>
-
-              {latest?.report && (
-                <Panel className="p-5">
-                  <h2 className="text-h2">Your last scores</h2>
-                  <dl className="mt-3 flex flex-col gap-3">
-                    {METRICS.filter((m) => latest.report![m] >= 0).map((m) => (
-                      <div key={m}>
-                        <div className="flex justify-between gap-3">
-                          <dt>{METRIC_LABELS[m].label}</dt>
-                          <dd className="font-semibold tabular-nums">{latest.report![m]}</dd>
-                        </div>
-                        <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-line" aria-hidden>
-                          <div className="h-full rounded-full bg-accent" style={{ width: `${latest.report![m]}%` }} />
-                        </div>
-                      </div>
-                    ))}
-                  </dl>
-                  <Link href={`${base}/progress`} className="mt-3 flex min-h-11 items-center text-body font-medium underline underline-offset-4">
-                    See progress
-                  </Link>
-                </Panel>
-              )}
-            </aside>
-          )}
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </>
   );
 }

@@ -53,7 +53,7 @@ export default function ActivityPage() {
                   href={r.href}
                   className="flex min-h-16 items-center gap-3 px-4 py-3 -outline-offset-2 transition-colors duration-150 hover:bg-panel-hover sm:gap-4 sm:px-5"
                 >
-                  <span aria-hidden className="h-3 w-3 shrink-0 rounded-full" style={{ background: colorHex(r.classroom.color) }} />
+                  <span aria-hidden className="h-3 w-3 shrink-0" style={{ background: colorHex(r.classroom.color) }} />
                   <span className="min-w-0 flex-1">
                     <span className="block break-words font-medium">{r.classroom.name}</span>
                     <span className="block text-small text-ink-muted">

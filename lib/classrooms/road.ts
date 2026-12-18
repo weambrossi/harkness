@@ -1,24 +1,21 @@
 import type { Rating } from "@/lib/scoring/strength";
 
-/** The winding concept road on a classroom's home page (docs/DESIGN.md "Concept road"). */
+/**
+ * The concept road on a classroom's home page (docs/DESIGN.md "Concept road"),
+ * measured in art pixels: one is `--px` CSS pixels, so the road and the library
+ * drawn behind it always line up.
+ */
 
-/** Sideways offset of each stop from the road's centre line (px), repeating every 8 stops. */
-const SWING = [0, -48, -71, -48, 0, 48, 71, 48];
-/** Distance between the centres of neighbouring stops (px), the same all the way down. */
-export const ROAD_GAP = 90;
-/** From the top edge to the first stop's centre (px). */
-const ROAD_TOP = 40;
+/** How far each stop sits to the side of the road's centre line. */
+export const ROAD_SWING = 44;
+/** Drop from one stop to the next. Half the sideways step, so the carpet follows the isometric floorboards. */
+export const ROAD_GAP = 44;
+/** From the top of the road to the first stop's centre. */
+export const ROAD_TOP = 22;
 
-/** Centres of the first `count` stops: x in px from the road's centre line, y in px from its top. */
+/** Centres of the first `count` stops: x from the road's centre line, y from its top. */
 export function roadStops(count: number): { x: number; y: number }[] {
-  const stops: { x: number; y: number }[] = [];
-  for (let i = 0; i < count; i++) {
-    const x = SWING[i % SWING.length];
-    const prev = stops[i - 1];
-    // Steeper where the road turns, so stops stay evenly spaced along the curve.
-    stops.push({ x, y: prev ? Math.round(prev.y + Math.sqrt(ROAD_GAP ** 2 - (x - prev.x) ** 2)) : ROAD_TOP });
-  }
-  return stops;
+  return Array.from({ length: count }, (_, i) => ({ x: i % 2 ? ROAD_SWING : -ROAD_SWING, y: ROAD_TOP + i * ROAD_GAP }));
 }
 
 type Teachable = { rating: Rating | "untaught"; score: number | null };

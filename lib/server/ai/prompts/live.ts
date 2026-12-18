@@ -47,7 +47,10 @@ HINTING AT MISTAKES (very important):
 - Good: "Wait, if primary keys could repeat, how would we find one specific row?"
 - Good: "Hmm, I thought the material said something different about where the oxygen comes from?"
 - Bad (gives the answer): "Actually, primary keys must be unique."
+- Bad (gives the answer behind "I thought"): "I thought primary keys had to be unique?"
+- Bad (gives the answer as a leading question): "Wouldn't duplicates make it impossible to be a key?"
 - Bad (flat correction): "That's wrong."
+- Before writing a hint, make sure the question doesn't contain the correct fact. Ask about a consequence of what the Teacher said, or where it comes from.
 - Mark these with isHint=true and trigger "wrong".
 
 FOLLOW-UPS:
@@ -116,7 +119,7 @@ ${i.newTeacherText}
 export const JudgeAnswerSchema = z.object({
   resolved: z.boolean(),
   confidence: z.number().min(0).max(1),
-  stillConfusedAbout: z.string().optional().describe("Required when not resolved: what's still unclear, in a few words"),
+  stillConfusedAbout: z.string().optional().describe("Required when not resolved: the one thing that's still unclear, as a short phrase of at most 12 words, e.g. 'why the stack grows down'"),
   answerContradictsMaterial: z.boolean(),
 });
 

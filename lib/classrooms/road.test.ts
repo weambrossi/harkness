@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { nextConceptIndex, ROAD_GAP, roadStops } from "./road";
+import { nextConceptIndex, ROAD_GAP, ROAD_SWING, roadStops } from "./road";
 
 const no = { rating: "untaught", score: null } as const;
 const yes = (score: number) => ({ rating: "okay", score }) as const;
@@ -15,15 +15,15 @@ describe("nextConceptIndex", () => {
 
 describe("road", () => {
   const stops = roadStops(24);
-  test("starts on the centre line and stays narrow", () => {
+  test("zigzags either side of the centre line", () => {
     expect(roadStops(0)).toEqual([]);
-    expect(stops[0].x).toBe(0);
-    for (const { x } of stops) expect(Math.abs(x)).toBeLessThanOrEqual(72);
+    stops.forEach(({ x }, i) => expect(x).toBe(i % 2 ? ROAD_SWING : -ROAD_SWING));
   });
-  test("stops are evenly spaced along the curve", () => {
+  test("every leg runs along the isometric floorboards: two across for one down", () => {
     for (let i = 1; i < stops.length; i++) {
-      const gap = Math.hypot(stops[i].x - stops[i - 1].x, stops[i].y - stops[i - 1].y);
-      expect(Math.abs(gap - ROAD_GAP)).toBeLessThan(1);
+      const dy = stops[i].y - stops[i - 1].y;
+      expect(dy).toBe(ROAD_GAP);
+      expect(Math.abs(stops[i].x - stops[i - 1].x)).toBe(dy * 2);
     }
   });
 });

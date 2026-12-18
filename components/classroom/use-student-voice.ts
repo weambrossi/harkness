@@ -3,6 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { appendAlignment } from "@/lib/speech/alignment";
 
+/** Reads a response ahead of time, so playing it later doesn't wait on the network. */
+async function readAhead(request: Promise<Response>): Promise<Response> {
+  const res = await request;
+  if (!res.ok || !res.body) return res;
+  const [now, later] = res.body.tee();
+  void new Response(now).arrayBuffer().catch(() => {});
+  return new Response(later, { status: res.status });
+}
+
 export type VoiceState = {
   questionId: string | null;
   /** True from request until audio finishes. */
@@ -39,6 +48,29 @@ export function useStudentVoice(sessionId: string, hooks: { onStart?: () => void
     hooksRef.current = hooks;
   }, [hooks]);
 
+  /** Speech fetched while a hand is up, by question. */
+  const readyRef = useRef(new Map<string, { abort: AbortController; res: Promise<Response> }>());
+
+  /** Gets these questions' speech ready, and drops any other that was waiting. */
+  const prepare = useCallback(
+    (questionIds: string[]) => {
+      const ready = readyRef.current;
+      for (const [id, r] of ready) {
+        if (questionIds.includes(id)) continue;
+        r.abort.abort();
+        ready.delete(id);
+      }
+      for (const id of questionIds) {
+        if (ready.has(id)) continue;
+        const abort = new AbortController();
+        const res = readAhead(fetch(`/api/sessions/${sessionId}/questions/${id}/speech`, { signal: abort.signal }));
+        res.catch(() => {});
+        ready.set(id, { abort, res });
+      }
+    },
+    [sessionId],
+  );
+
   /** Silences playback without telling anyone; `stop` is the public version. */
   const cancel = useCallback(() => {
     abortRef.current?.abort();
@@ -63,7 +95,9 @@ export function useStudentVoice(sessionId: string, hooks: { onStart?: () => void
   const speak = useCallback(
     async (questionId: string) => {
       cancel();
-      const controller = new AbortController();
+      const ready = readyRef.current.get(questionId);
+      readyRef.current.delete(questionId);
+      const controller = ready?.abort ?? new AbortController();
       abortRef.current = controller;
       setVoice({ ...IDLE, questionId, active: true });
       hooksRef.current.onStart?.();
@@ -76,7 +110,7 @@ export function useStudentVoice(sessionId: string, hooks: { onStart?: () => void
       };
 
       try {
-        const res = await fetch(`/api/sessions/${sessionId}/questions/${questionId}/speech`, { signal: controller.signal });
+        const res = await (ready?.res ?? fetch(`/api/sessions/${sessionId}/questions/${questionId}/speech`, { signal: controller.signal }));
         if (res.status !== 200 || !res.body) return finish(true);
 
         const audio = new Audio();
@@ -154,7 +188,13 @@ export function useStudentVoice(sessionId: string, hooks: { onStart?: () => void
     [sessionId, cancel],
   );
 
-  useEffect(() => () => cancel(), [cancel]);
+  useEffect(
+    () => () => {
+      cancel();
+      prepare([]);
+    },
+    [cancel, prepare],
+  );
 
-  return { voice, speak, stop };
+  return { voice, prepare, speak, stop };
 }

@@ -31,6 +31,16 @@ export const TUNING = {
   JUDGE_TIMEOUT_MS: 5_000,
   /** How long a student stays Happy after a resolved answer. */
   HAPPY_MS: 2_000,
+  /** How long a momentary emote (got it, a bit lost) stays up. */
+  REACTION_MS: 5_000,
+  /** How long the Teacher sees how an answer landed. */
+  OUTCOME_MS: 10_000,
+  /** With nobody talking for this long, students start nodding off. */
+  SLEEPY_AFTER_MS: 60_000,
+  /** A spoken answer is sent once the Teacher has been quiet this much longer than a pause. */
+  ANSWER_HOLD_MS: 1_500,
+  /** Teacher speech: how often live captions refresh while talking. */
+  CAPTION_MS: 1_200,
   /** Teacher speech: silence that ends an utterance (open question #6; M6). */
   PAUSE_MS: 1_200,
   /** Teacher speech: flush a long monologue at this length even without a pause. */

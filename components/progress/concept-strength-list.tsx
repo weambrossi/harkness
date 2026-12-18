@@ -11,11 +11,11 @@ const LABEL: Record<Rating | "untaught", string> = { strong: "Strong", okay: "Ok
 
 export function StrengthChip({ rating, color }: { rating: Rating | "untaught"; color: string }) {
   if (rating === "untaught") {
-    return <span className="inline-flex h-6 items-center rounded-sm border border-dashed border-line px-2 text-small text-ink-muted">{LABEL.untaught}</span>;
+    return <span className="inline-flex h-6 items-center border border-dashed border-line px-2 text-small text-ink-muted">{LABEL.untaught}</span>;
   }
   return (
     <span
-      className="inline-flex h-6 items-center rounded-sm px-2 text-small font-medium"
+      className="inline-flex h-6 items-center px-2 text-small font-medium"
       style={{
         background: `color-mix(in srgb, ${color} ${INTENSITY[rating]}%, var(--panel))`,
         color: rating === "strong" ? "var(--sticky-ink)" : "var(--ink)",

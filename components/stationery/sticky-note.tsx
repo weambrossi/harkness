@@ -1,11 +1,8 @@
 import type { ComponentPropsWithoutRef, ElementType } from "react";
-import { seededTilt } from "@/lib/seededTilt";
 import { needsLightInk } from "@/lib/palette";
 import { cn } from "@/lib/utils";
 
 type StickyNoteProps<T extends ElementType> = {
-  /** Seeds the hover tilt so the same card always leans the same way. */
-  seed: string;
   /** Card colour: a classroom palette hex (shown as a soft tint). */
   color: string;
   as?: T;
@@ -13,7 +10,6 @@ type StickyNoteProps<T extends ElementType> = {
 
 /** Soft colour card for choices (docs/DESIGN.md "Colour cards"). */
 export function StickyNote<T extends ElementType = "div">({
-  seed,
   color,
   as,
   className,
@@ -28,7 +24,6 @@ export function StickyNote<T extends ElementType = "div">({
       className={cn("sticky-note block p-5", className)}
       style={{
         "--card": color,
-        "--tilt": `${seededTilt(seed)}deg`,
         ...(dark ? { "--tint": "100%", "--sticky-ink": "#ffffff" } : {}),
         ...style,
       }}

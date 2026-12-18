@@ -114,7 +114,7 @@ export function StudentEditor({
                     aria-pressed={s.avatar.style === "blob" && s.avatar.variant === v}
                     onClick={() => set("avatar", { style: "blob", variant: v })}
                     className={cn(
-                      "rounded-md border p-0.5 transition-colors duration-150",
+                      " border p-0.5 transition-colors duration-150",
                       s.avatar.style === "blob" && s.avatar.variant === v ? "border-ink" : "border-transparent hover:border-line",
                     )}
                   >
@@ -123,7 +123,7 @@ export function StudentEditor({
                 ))}
                 <label
                   className={cn(
-                    "flex h-[42px] cursor-pointer items-center gap-1 rounded-md border px-2 text-small text-ink-muted hover:text-ink",
+                    "flex h-[42px] cursor-pointer items-center gap-1 border px-2 text-small text-ink-muted hover:text-ink",
                     s.avatar.style === "photo" ? "border-ink" : "border-line",
                   )}
                 >

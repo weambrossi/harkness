@@ -21,6 +21,8 @@ export default async function ClassroomLayout({ children, params }: LayoutProps<
 
   return (
     <div
+      data-sheet
+      className="classroom-page sheet"
       style={
         {
           "--accent": colorHex(classroom.color),
@@ -29,7 +31,7 @@ export default async function ClassroomLayout({ children, params }: LayoutProps<
         } as React.CSSProperties
       }
     >
-      <div className="mx-auto w-full max-w-[960px] px-5 pt-7 sm:px-8 sm:pt-10">
+      <div className="mx-auto w-full max-w-[960px] px-5 pt-7 sm:px-10 sm:pt-9">
         <ClassroomHeader id={classroom.id} name={classroom.name} />
         {showSetup && steps && (
           <SetupChecklist
@@ -40,7 +42,7 @@ export default async function ClassroomLayout({ children, params }: LayoutProps<
           />
         )}
       </div>
-      <div className="mx-auto w-full max-w-[960px] px-5 pb-16 pt-6 sm:px-8 sm:pt-8">{children}</div>
+      <div className="mx-auto w-full max-w-[960px] px-5 pb-16 pt-6 sm:px-10">{children}</div>
     </div>
   );
 }

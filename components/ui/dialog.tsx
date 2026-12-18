@@ -36,7 +36,7 @@ export function Dialog({
         if (e.target === ref.current) onClose();
       }}
       className={cn(
-        "m-auto w-[min(92vw,480px)] rounded-lg border border-line bg-panel p-0 text-ink shadow-pop backdrop:bg-black/30",
+        "m-auto w-[min(92vw,480px)] pixel-pop bg-panel p-0 text-ink backdrop:bg-black/30",
         className,
       )}
     >
@@ -48,7 +48,7 @@ export function Dialog({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="rounded-md p-1 text-ink-muted hover:bg-panel-hover hover:text-ink"
+              className="p-1 text-ink-muted hover:bg-panel-hover hover:text-ink"
             >
               <X size={16} strokeWidth={1.5} />
             </button>

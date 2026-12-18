@@ -11,27 +11,25 @@ import { ReviewDebug } from "./review-debug";
 import { WhiteboardPanel } from "./whiteboard-panel";
 import { OutlinePanel } from "./outline-panel";
 import { useLiveSession } from "./use-live-session";
-import { useSpeech, type MicStatus } from "./use-speech";
+import { Caption } from "./caption";
+import { ReplyPane } from "./reply-pane";
+import { useSpeech } from "./use-speech";
 import { useStudentVoice } from "./use-student-voice";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { isDeferCommand, isEndCommand, isNextConceptCommand, isNo, isYes, matchCalledName } from "@/lib/speech/nameMatcher";
 import { raisedQuestions } from "@/lib/session/machine";
+import { DRAFT_STEP_WORDS, wordCount } from "@/lib/session/drafts";
+import { TUNING } from "@/lib/session/tuning";
 import type { SessionEvent } from "@/lib/session/types";
 import type { AvatarSpec } from "@/lib/students/types";
 
 type LiveStudent = { id: string; name: string; avatar: AvatarSpec; hasVoice: boolean };
 
-const SOUND_KEY = "harkness-student-voices";
+/** How the student looks in the dialogue box at each step. */
+const PORTRAIT = { asking: "idle", judging: "thinking", resolved: "happy", confused: "confused", heard: "idle" } as const;
 
-const MIC_STATUS: Record<MicStatus, string> = {
-  off: "",
-  starting: "Starting the microphone…",
-  listening: "Listening. Just talk, and pause when you're done.",
-  hearing: "Hearing you…",
-  transcribing: "Writing down what you said…",
-  paused: "Mic paused while a student talks.",
-};
+const SOUND_KEY = "harkness-student-voices";
 
 export function LiveClassroom({
   sessionId,
@@ -61,6 +59,8 @@ export function LiveClassroom({
   const [soundOn, setSoundOn] = useState(true);
   /** Seq of a "move on?" suggestion the Teacher waved off with "Not yet". */
   const [dismissedSuggestion, setDismissedSuggestion] = useState<number | null>(null);
+  /** A spoken answer being put together; sent once the Teacher stops talking. */
+  const [heard, setHeard] = useState<{ questionId: string; text: string } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -74,15 +74,19 @@ export function LiveClassroom({
   const names = useMemo(() => Object.fromEntries(students.map((s) => [s.id, s.name])), [students]);
   const calledOn = state.calledOn ? state.questions[state.calledOn] : null;
   const calledStudent = calledOn ? byId[calledOn.studentId] : null;
+  const exchange = live.exchange;
+  const exchangeStudent = exchange ? byId[exchange.question.studentId] : null;
+  const heardText = heard && heard.questionId === state.calledOn ? heard.text : "";
 
   /* ───── actions ───── */
 
   const send = useCallback(
-    (text: string, input: "text" | "voice") => {
+    async (text: string, input: "text" | "voice") => {
       const t = text.trim();
       if (!t || state.ended) return;
-      if (state.calledOn) act({ type: "answer", questionId: state.calledOn, text: t, input });
-      else act({ type: "teach", text: t, input });
+      const { ok } = await act(state.calledOn ? { type: "answer", questionId: state.calledOn, text: t, input } : { type: "teach", text: t, input });
+      // Don't lose their words: put them back where they can be sent again.
+      if (!ok) setDraft((d) => d || t);
     },
     [act, state.calledOn, state.ended],
   );
@@ -105,9 +109,10 @@ export function LiveClassroom({
 
   const endSession = useCallback(async () => {
     setEnding(true);
+    if (heardText) await send(heardText, "voice");
     await act({ type: "end" });
     router.push(`/classrooms/${classroom.id}/sessions/${sessionId}/report`);
-  }, [act, router, classroom.id, sessionId]);
+  }, [act, send, heardText, router, classroom.id, sessionId]);
 
   /* ───── voice in ───── */
 
@@ -144,18 +149,54 @@ export function LiveClassroom({
           return;
         }
       }
+      if (s.calledOn) {
+        // Answers often have pauses in them, so collect sentences instead of sending the first.
+        const questionId = s.calledOn;
+        setHeard((h) => ({ questionId, text: h?.questionId === questionId ? `${h.text} ${text}` : text }));
+        return;
+      }
       say(text, "voice");
     },
     [names],
   );
+  // Give the class a head start: review the captions while the Teacher is still talking.
+  const { draft: draftReview } = live;
+  const draftRef = useRef({ words: 0, running: false });
+  const onCaption = useCallback(
+    (text: string, settling: boolean) => {
+      const d = draftRef.current;
+      const words = wordCount(text);
+      if (words < d.words) d.words = 0; // a new utterance
+      if (latest.current.state.calledOn || latest.current.confirmEnd) return;
+      // Once they go quiet, the whole sentence is worth a draft even if one is running.
+      if (settling ? words < DRAFT_STEP_WORDS || words === d.words : d.running || words - d.words < DRAFT_STEP_WORDS) return;
+      d.words = words;
+      d.running = true;
+      void draftReview(text).then(() => (d.running = false));
+    },
+    [draftReview],
+  );
   // Destructured so the meter callback ref stays separate from render values.
-  const { meter: micMeter, ...speech } = useSpeech(sessionId, onUtterance);
+  const { meter: micMeter, ...speech } = useSpeech(sessionId, onUtterance, onCaption);
+
+  const sendHeard = useCallback(() => {
+    setHeard(null);
+    void send(heardText, "voice");
+  }, [send, heardText]);
+
+  const stillTalking = speech.status === "hearing" || speech.status === "transcribing" || speech.status === "starting";
+  const holdAnswer = stillTalking || confirmEnd || Boolean(draft.trim());
+  useEffect(() => {
+    if (!heardText || holdAnswer) return;
+    const t = setTimeout(sendHeard, TUNING.ANSWER_HOLD_MS);
+    return () => clearTimeout(t);
+  }, [heardText, holdAnswer, sendHeard]);
 
   /* ───── voice out ───── */
 
   const { pause: pauseMic, resume: resumeMic } = speech;
   const voiceHooks = useMemo(() => ({ onStart: pauseMic, onEnd: resumeMic }), [pauseMic, resumeMic]);
-  const { voice, speak, stop: stopVoice } = useStudentVoice(sessionId, voiceHooks);
+  const { voice, prepare: prepareVoices, speak, stop: stopVoice } = useStudentVoice(sessionId, voiceHooks);
   const wantsVoice = Boolean(calledOn && calledStudent?.hasVoice && soundOn);
 
   useEffect(() => {
@@ -164,14 +205,21 @@ export function LiveClassroom({
     if (!calledOn) stopVoice();
   }, [calledOn?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Fetch each question's voice while the hand is up, so it starts as soon as they're called on.
+  const raisedIds = soundOn ? raisedQuestions(state).filter((q) => byId[q.studentId]?.hasVoice).map((q) => q.id).join(",") : "";
+  useEffect(() => {
+    // Runs after speak() above, which has already claimed the one being called on.
+    prepareVoices(raisedIds ? raisedIds.split(",") : []);
+  }, [raisedIds, prepareVoices]);
+
   const voiceForThis = calledOn && voice.questionId === calledOn.id && !voice.failed && wantsVoice;
   const dialogueStart = voiceForThis ? voice.startedAt : calledOn?.calledOnAt ?? null;
-  const answering = Boolean(calledOn && draft.trim());
 
   function submitDraft() {
     // An answer cuts the student off now, not once the server has judged it.
     if (calledOn && draft.trim()) stopVoice();
-    send(draft, "text");
+    void send(`${heardText} ${draft}`, "text");
+    setHeard(null);
     setDraft("");
   }
 
@@ -188,9 +236,10 @@ export function LiveClassroom({
     if (state.ended && !ending) router.replace(`/classrooms/${classroom.id}/sessions/${sessionId}/report`);
   }, [state.ended, ending, router, classroom.id, sessionId]);
 
-  const tableStudents = students.map((s) => ({ id: s.id, name: s.name, avatar: s.avatar, state: live.avatarState(s.id) }));
+  const teacherBusy = speech.status === "hearing" || speech.status === "transcribing" || Boolean(draft.trim());
+  const tableStudents = students.map((s) => ({ id: s.id, name: s.name, avatar: s.avatar, state: live.avatarState(s.id), emote: live.emote(s.id, teacherBusy) }));
   const askedCount = Object.values(state.questions).filter((q) => q.calledOnAt).length;
-  const lastTeacherLine = [...state.transcript].reverse().find((t) => t.speaker === "teacher");
+  const lastTeacherLine = [...state.transcript].reverse().find((t) => t.speaker === "teacher" && t.role === "teaching");
   const error = live.error ?? speech.error;
   const nextTitle = concepts[state.conceptIndex + 1]?.title;
   const showMoveOn = state.suggestNextSeq != null && state.suggestNextSeq !== dismissedSuggestion && nextTitle && !calledOn;
@@ -219,6 +268,7 @@ export function LiveClassroom({
             avatarSize={88}
             students={tableStudents}
             onStudentClick={(id) => callOn(id, "click")}
+            spotlightId={calledOn?.studentId}
             isClickable={(s) => s.state === "raised" && !state.calledOn}
           />
         </div>
@@ -230,47 +280,57 @@ export function LiveClassroom({
             <button
               type="button"
               onClick={() => setBoardOpen(true)}
-              className="flex h-10 items-center gap-2 rounded-md sm:hidden border border-line bg-panel px-3 text-small shadow-pop hover:bg-panel-hover"
+              className="flex h-10 items-center gap-2 sm:hidden pixel-pop bg-panel px-3 text-small hover:bg-panel-hover"
             >
               <PenLine size={14} strokeWidth={1.5} /> Whiteboard
             </button>
             <button
               type="button"
               onClick={() => setTranscriptOpen(true)}
-              className="flex h-10 items-center gap-2 rounded-md border border-line bg-panel px-3 text-small shadow-pop hover:bg-panel-hover"
+              className="flex h-10 items-center gap-2 pixel-pop bg-panel px-3 text-small hover:bg-panel-hover"
               aria-label="Open transcript"
             >
               <MessageSquareText size={14} strokeWidth={1.5} />
               {askedCount > 0 ? `${askedCount} question${askedCount === 1 ? "" : "s"}` : "Transcript"}
             </button>
           </div>
-          {calledOn && calledStudent && !answering && (
-            <div className="mb-3">
+          {exchange && exchangeStudent && (
+            <div className="mb-4">
               <DialogueBox
-                student={calledStudent}
-                text={calledOn.text}
-                startedAt={dialogueStart}
+                key={exchange.question.id}
+                student={exchangeStudent}
+                state={PORTRAIT[exchange.phase]}
+                text={exchange.question.text}
+                startedAt={calledOn ? dialogueStart : exchange.question.calledOnAt ?? 0}
                 startTimes={voiceForThis ? voice.startTimes : undefined}
                 speaking={voiceForThis ? voice.speaking : false}
-              />
-            </div>
-          )}
-
-          {calledOn && calledStudent && (
-            <div className="mb-2 flex justify-end">
-              <button
-                type="button"
-                onClick={defer}
-                title={`${calledStudent.name} will raise it again at the next break`}
-                className="flex items-center gap-1.5 rounded-md px-2 py-1 text-small text-ink-muted hover:bg-panel-hover hover:text-ink"
+                action={
+                  calledOn && (
+                    <button
+                      type="button"
+                      onClick={defer}
+                      title={`${exchangeStudent.name} will raise it again at the next break`}
+                      className="flex shrink-0 items-center gap-1.5 px-2 py-1 text-small text-ink-muted hover:bg-panel-hover hover:text-ink"
+                    >
+                      <Undo2 size={14} strokeWidth={1.5} /> Come back to it
+                    </button>
+                  )
+                }
               >
-                <Undo2 size={14} strokeWidth={1.5} /> Come back to it
-              </button>
+                <ReplyPane
+                  name={exchangeStudent.name}
+                  exchange={exchange}
+                  heard={heardText}
+                  interim={speech.interim}
+                  mic={speech.status}
+                  onSend={sendHeard}
+                />
+              </DialogueBox>
             </div>
           )}
 
           {showMoveOn && (
-            <div className="anim-fade mb-3 flex items-center gap-3 rounded-lg border border-line bg-panel px-3 py-2 shadow-pop" role="status">
+            <div className="anim-fade mb-3 flex items-center gap-3 pixel-pop bg-panel px-3 py-2" role="status">
               <p className="flex-1 text-small">
                 <span className="text-ink-muted">Sounds like you&apos;ve covered this. Move on to</span> {nextTitle}?
                 {speech.on && <span className="text-ink-muted"> (say “next concept”)</span>}
@@ -278,44 +338,34 @@ export function LiveClassroom({
               <button
                 type="button"
                 onClick={() => setDismissedSuggestion(state.suggestNextSeq)}
-                className="rounded-md px-2 py-1 text-small text-ink-muted hover:bg-panel-hover hover:text-ink"
+                className="px-2 py-1 text-small text-ink-muted hover:bg-panel-hover hover:text-ink"
               >
                 Not yet
               </button>
               <button
                 type="button"
                 onClick={nextConcept}
-                className="flex items-center gap-1 rounded-md bg-ink px-2.5 py-1 text-small text-paper"
+                className="flex items-center gap-1 bg-ink px-2.5 py-1 text-small text-paper"
               >
                 Move on <ArrowRight size={14} strokeWidth={1.5} />
               </button>
             </div>
           )}
 
-          {speech.on || speech.status === "transcribing" ? (
-            <p className="mb-2 flex items-center gap-2 px-1 text-small text-ink-muted">
-              <span
-                aria-hidden
-                className={cn("h-2 w-2 shrink-0 rounded-full", speech.status === "hearing" ? "bg-[var(--accent)]" : "bg-ink-faint")}
-              />
-              {MIC_STATUS[speech.status]}
-            </p>
-          ) : (
-            !calledOn &&
-            lastTeacherLine && (
-              <p className="anim-fade mb-2 line-clamp-2 px-1 text-small text-ink-muted" key={lastTeacherLine.eventId}>
-                {lastTeacherLine.text}
-              </p>
-            )
-          )}
+          {!calledOn && (!exchange || speech.interim) && <Caption interim={speech.interim} lastLine={lastTeacherLine?.text} mic={speech.status} />}
 
           <form
             onSubmit={(e) => {
               e.preventDefault();
               submitDraft();
             }}
-            className="flex items-end gap-2 rounded-lg border border-line bg-panel p-2 shadow-pop"
+            className="flex items-end gap-2 pixel-pop bg-panel p-2"
           >
+            {calledStudent && (
+              <span className="flex h-9 shrink-0 items-center bg-ink px-2.5 text-small text-paper" aria-hidden>
+                To {calledStudent.name}
+              </span>
+            )}
             {speech.supported && (
               <button
                 type="button"
@@ -326,7 +376,7 @@ export function LiveClassroom({
                 aria-label={speech.on ? "Stop talking (turn microphone off)" : "Talk (turn microphone on)"}
                 title={speech.on ? "Microphone on: just talk" : "Teach with your voice"}
                 className={cn(
-                  "flex h-9 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-small transition-colors duration-150 disabled:opacity-30",
+                  "flex h-9 shrink-0 items-center gap-1.5 px-2.5 text-small transition-colors duration-150 disabled:opacity-30",
                   speech.on ? "bg-ink text-paper" : "border border-line text-ink hover:bg-panel-hover",
                 )}
                 style={speech.on ? { boxShadow: "0 0 0 calc(var(--mic-level, 0) * 6px) color-mix(in srgb, var(--accent) 60%, transparent)" } : undefined}
@@ -364,7 +414,7 @@ export function LiveClassroom({
               type="submit"
               disabled={!draft.trim() || state.ended}
               aria-label="Send"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-ink text-paper transition-opacity duration-150 disabled:opacity-30"
+              className="flex h-9 w-9 shrink-0 items-center justify-center bg-ink text-paper transition-opacity duration-150 disabled:opacity-30"
             >
               <SendHorizontal size={16} strokeWidth={1.5} />
             </button>
@@ -379,7 +429,7 @@ export function LiveClassroom({
         <button
           type="button"
           onClick={() => setTranscriptOpen(true)}
-          className="absolute bottom-6 right-16 z-20 flex items-center gap-2 rounded-md border border-line bg-panel px-3 py-2 text-small shadow-pop hover:bg-panel-hover max-lg:hidden"
+          className="absolute bottom-6 right-16 z-20 flex items-center gap-2 pixel-pop bg-panel px-3 py-2 text-small hover:bg-panel-hover max-lg:hidden"
           aria-label="Open transcript"
         >
           <MessageSquareText size={14} strokeWidth={1.5} />
@@ -403,6 +453,7 @@ export function LiveClassroom({
         questions={state.questions}
         names={names}
         startedAt={state.startedAt}
+        speakingNow={[heardText, speech.interim].filter(Boolean).join(" ")}
       />
       {debug && <ReviewDebug events={live.events} names={names} />}
 

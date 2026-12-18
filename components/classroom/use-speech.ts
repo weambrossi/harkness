@@ -10,6 +10,21 @@ const PREF_KEY = "harkness-mic";
 /** Silence kept before speech; older silent audio is thrown away. */
 const MAX_IDLE_RECORDING_MS = 6_000;
 const FRAME_MS = 40;
+/** The recorder hands over audio this often, so a caption can be made mid-sentence. */
+const CHUNK_MS = 200;
+
+/** Silence after which a sentence is probably over; well before the pause that ends it. */
+const SETTLE_MS = 400;
+
+type Recording = {
+  recorder: MediaRecorder;
+  chunks: Blob[];
+  startedAt: number;
+  /** A transcript started when the Teacher went quiet; null if they carried on. */
+  early: Promise<string | null> | null;
+  /** When the audio behind the caption on screen was taken. */
+  captionedAt: number;
+};
 
 function pickMimeType(): string | null {
   if (typeof MediaRecorder === "undefined") return null;
@@ -23,14 +38,19 @@ function pickMimeType(): string | null {
  * Teacher speech-to-text: the mic is recorded in the browser, cut into
  * utterances at each pause (lib/speech/vad.ts), and each utterance is sent to
  * our server, which transcribes it with Whisper. Utterances are delivered in
- * the order they were spoken. `pause()` stops listening while a student
+ * the order they were spoken. While the Teacher is still talking, the recording
+ * so far is transcribed every second or so as a live caption (`interim`), which
+ * the finished utterance then replaces. `pause()` stops listening while a student
  * speaks, so their voice isn't transcribed as the Teacher's.
  */
-export function useSpeech(sessionId: string, onUtterance: (text: string) => void) {
+export function useSpeech(sessionId: string, onUtterance: (text: string) => void, onCaption?: (text: string, settling: boolean) => void) {
   const [supported, setSupported] = useState(false);
   const [on, setOn] = useState(false);
   const [status, setStatus] = useState<MicStatus>("off");
   const [error, setError] = useState<string | null>(null);
+  /** What the Teacher is saying right now, before the utterance is finished. */
+  const [caption, setCaption] = useState<{ rec: Recording; text: string } | null>(null);
+  const captionJob = useRef<{ abort: AbortController | null; lastAt: number }>({ abort: null, lastAt: 0 });
   /** An element whose `--mic-level` (0..1) follows the mic, for a level meter. */
   const meterRef = useRef<HTMLButtonElement | null>(null);
 
@@ -38,9 +58,13 @@ export function useSpeech(sessionId: string, onUtterance: (text: string) => void
   useEffect(() => {
     cbRef.current = onUtterance;
   }, [onUtterance]);
+  const captionRef = useRef(onCaption);
+  useEffect(() => {
+    captionRef.current = onCaption;
+  }, [onCaption]);
 
   const audioRef = useRef<{ stream: MediaStream; ctx: AudioContext; timer: ReturnType<typeof setInterval> } | null>(null);
-  const recRef = useRef<{ recorder: MediaRecorder; chunks: Blob[]; startedAt: number } | null>(null);
+  const recRef = useRef<Recording | null>(null);
   const vadRef = useRef(createVad({ pauseMs: TUNING.PAUSE_MS, maxSegmentMs: TUNING.MAX_SEGMENT_MS }));
   const pausedRef = useRef(false);
   const wantRef = useRef(false);
@@ -63,21 +87,28 @@ export function useSpeech(sessionId: string, onUtterance: (text: string) => void
     setStatus("listening");
   }, []);
 
+  const transcribe = useCallback(
+    async (audio: Blob, signal?: AbortSignal): Promise<string> => {
+      const res = await fetch(`/api/sessions/${sessionId}/transcribe`, {
+        method: "POST",
+        headers: { "Content-Type": audio.type, "X-Language": navigator.language || "en" },
+        body: audio,
+        signal,
+      });
+      const body = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
+      if (!res.ok) throw new Error(body.error ?? "Couldn't transcribe that. Try again, or type it.");
+      return body.text ?? "";
+    },
+    [sessionId],
+  );
+
   /** Sends a finished recording to Whisper; results are emitted in spoken order. */
   const send = useCallback(
-    (blob: Blob) => {
+    (blob: Blob, rec: Recording) => {
       pendingRef.current++;
       refreshStatus();
-      const request = fetch(`/api/sessions/${sessionId}/transcribe`, {
-        method: "POST",
-        headers: { "Content-Type": blob.type, "X-Language": navigator.language || "en" },
-        body: blob,
-      })
-        .then(async (res) => {
-          const body = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
-          if (!res.ok) throw new Error(body.error ?? "Couldn't transcribe that. Try again, or type it.");
-          return body.text ?? "";
-        })
+      const request = (rec.early ?? Promise.resolve(null))
+        .then((early) => early ?? transcribe(blob))
         .catch((e: Error) => {
           setError(e.message || "Couldn't reach the transcriber. Check your connection, or type instead.");
           return "";
@@ -86,13 +117,14 @@ export function useSpeech(sessionId: string, onUtterance: (text: string) => void
         const text = await request;
         pendingRef.current--;
         refreshStatus();
+        setCaption((c) => (c?.rec === rec ? null : c));
         if (text && !disposedRef.current) {
           setError(null);
           cbRef.current(text);
         }
       });
     },
-    [sessionId, refreshStatus],
+    [transcribe, refreshStatus],
   );
 
   const startRecorder = useCallback(() => {
@@ -100,22 +132,65 @@ export function useSpeech(sessionId: string, onUtterance: (text: string) => void
     const mimeType = mimeRef.current;
     if (!audio || !mimeType || recRef.current) return;
     const recorder = new MediaRecorder(audio.stream, { mimeType });
-    const rec = { recorder, chunks: [] as Blob[], startedAt: Date.now() };
+    const rec: Recording = { recorder, chunks: [], startedAt: Date.now(), early: null, captionedAt: 0 };
     recorder.ondataavailable = (e) => {
       if (e.data.size) rec.chunks.push(e.data);
     };
     recRef.current = rec;
-    recorder.start();
+    recorder.start(CHUNK_MS);
   }, []);
+
+  /**
+   * Transcribes the recording so far. A missed caption doesn't matter (the next
+   * one, or the finished utterance, replaces it), so failures are ignored.
+   *
+   * At the start of a pause the Teacher has probably finished, so that caption
+   * is kept as the utterance's transcript unless they start talking again.
+   */
+  const updateCaption = useCallback(
+    (now: number) => {
+      const rec = recRef.current;
+      const job = captionJob.current;
+      if (!rec || !rec.chunks.length) return;
+      const quiet = vadRef.current.quietFor(now);
+      if (quiet < FRAME_MS) rec.early = null;
+      const settling = quiet >= SETTLE_MS;
+      if (settling) {
+        if (rec.early) return;
+        job.abort?.abort();
+      } else {
+        // Each caption covers the whole utterance, so slow down as it gets longer.
+        const wait = Math.max(TUNING.CAPTION_MS, (now - rec.startedAt) * 0.2);
+        // A slow caption only holds up the next one for so long.
+        if (now - job.lastAt < (job.abort ? wait * 2 : wait)) return;
+      }
+      const abort = new AbortController();
+      captionJob.current = { abort, lastAt: now };
+      const text = transcribe(new Blob(rec.chunks, { type: rec.recorder.mimeType.split(";")[0] }), abort.signal).catch(() => null);
+      if (settling) rec.early = text;
+      void text.then((t) => {
+        if (captionJob.current.abort === abort) captionJob.current.abort = null;
+        // Captions can come back out of order; an older one never replaces a newer.
+        if (!t || recRef.current !== rec || now < rec.captionedAt) return;
+        rec.captionedAt = now;
+        setCaption({ rec, text: t });
+        captionRef.current?.(t, settling);
+      });
+    },
+    [transcribe],
+  );
 
   /** Stops the current recording; sends it to Whisper when `keep` is set. */
   const stopRecorder = useCallback(
     (keep: boolean) => {
       const rec = recRef.current;
       recRef.current = null;
+      if (!keep || !rec?.early) captionJob.current.abort?.abort();
+      captionJob.current.abort = null;
+      if (!keep) setCaption((c) => (c?.rec === rec ? null : c));
       if (!rec || rec.recorder.state === "inactive") return;
       if (keep) {
-        rec.recorder.onstop = () => send(new Blob(rec.chunks, { type: rec.recorder.mimeType.split(";")[0] }));
+        rec.recorder.onstop = () => send(new Blob(rec.chunks, { type: rec.recorder.mimeType.split(";")[0] }), rec);
       }
       rec.recorder.stop();
     },
@@ -144,9 +219,11 @@ export function useSpeech(sessionId: string, onUtterance: (text: string) => void
         stopRecorder(false);
         startRecorder();
       }
+      if (event === "start") captionJob.current.lastAt = now;
+      else if (!event && vadRef.current.speaking()) updateCaption(now);
       if (event) refreshStatus();
     },
-    [startRecorder, stopRecorder, refreshStatus],
+    [startRecorder, stopRecorder, refreshStatus, updateCaption],
   );
 
   /** Releases the mic; `keep` still transcribes a sentence that was under way. */
@@ -264,5 +341,5 @@ export function useSpeech(sessionId: string, onUtterance: (text: string) => void
     meterRef.current = el;
   }, []);
 
-  return { supported, on, status, toggle, error, pause, resume, meter };
+  return { supported, on, status, interim: caption?.text ?? "", toggle, error, pause, resume, meter };
 }

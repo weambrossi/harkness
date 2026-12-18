@@ -38,19 +38,19 @@ export function MaterialMenu({ classroomId, materials }: { classroomId: string; 
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="inline-flex h-14 items-center gap-2 whitespace-nowrap rounded-full bg-white px-6 text-[18px] font-semibold text-[#1b2233] transition-transform duration-150 hover:-translate-y-px"
+          className="inline-flex h-[50px] items-center gap-2 whitespace-nowrap pixel-frame bg-panel px-6 text-[25px] font-display text-ink transition-transform duration-150 hover:-translate-y-px"
         >
           <Plus size={18} strokeWidth={2.5} aria-hidden /> Add material
         </button>
       ) : (
         <Menu
           label={`Material: ${n} file${n === 1 ? "" : "s"}`}
-          triggerClassName="flex h-14 items-center gap-2 rounded-full bg-white pl-2.5 pr-4 text-[#1b2233] transition-transform duration-150 hover:-translate-y-px"
+          triggerClassName="flex h-[50px] items-center gap-2 pixel-frame bg-panel pl-2.5 pr-4 text-ink transition-transform duration-150 hover:-translate-y-px"
           trigger={
             <>
               <span className="flex -space-x-1.5">
                 {materials.slice(0, 3).map((m) => (
-                  <KindChip key={m.id} kind={m.kind} className="ring-2 ring-white" />
+                  <KindChip key={m.id} kind={m.kind} className="ring-2 ring-panel" />
                 ))}
               </span>
               {n > 3 && <span className="text-small font-semibold">+{n - 3}</span>}
@@ -90,7 +90,7 @@ export function MaterialMenu({ classroomId, materials }: { classroomId: string; 
                   setAdding(true);
                 }}
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-line">
                   <Plus size={16} strokeWidth={2} aria-hidden />
                 </span>
                 Add material

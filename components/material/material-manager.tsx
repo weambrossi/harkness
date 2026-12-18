@@ -167,7 +167,7 @@ export function MaterialManager({
                     type="button"
                     onClick={() => setToDelete(m)}
                     aria-label={`Delete ${m.filename}`}
-                    className="rounded-md p-1.5 text-ink-muted hover:bg-panel hover:text-ink"
+                    className="p-1.5 text-ink-muted hover:bg-panel hover:text-ink"
                   >
                     <Trash2 size={14} strokeWidth={1.5} />
                   </button>

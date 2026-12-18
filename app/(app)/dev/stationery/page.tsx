@@ -43,7 +43,7 @@ export default function StationeryGallery() {
         <h2 className="text-label text-ink-muted">Sticky notes</h2>
         <div className="grid grid-cols-4 gap-6">
           {CLASSROOM_COLOR_NAMES.map((c) => (
-            <StickyNote key={c} seed={`demo-${c}`} color={colorHex(c)} className="aspect-[4/3]" tabIndex={0}>
+            <StickyNote key={c} color={colorHex(c)} className="aspect-[4/3]" tabIndex={0}>
               <span className="text-h3">{colorLabel(c)}</span>
             </StickyNote>
           ))}

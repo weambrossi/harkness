@@ -4,7 +4,7 @@ import { createClassroom } from "@/lib/server/classrooms";
 import { addConcept } from "@/lib/server/concepts/queries";
 import { seatDefaultClass } from "@/lib/server/students";
 import { createSession } from "./create";
-import { endAbandonedSessions, handleAction } from "./live";
+import { draftReview, endAbandonedSessions, handleAction } from "./live";
 import { listSessionQuestions, loadEvents, getSession } from "./store";
 import { replay } from "@/lib/session/machine";
 
@@ -144,5 +144,35 @@ describe("parking and abandoned sessions", () => {
     const later = { db, now: () => now.t + 24 * 60 * 60_000 };
     expect(endAbandonedSessions({ sessionId: s.id }, later)).toEqual([s.id]);
     expect(getSession(s.id, db)?.status).not.toBe("live");
+  });
+});
+
+describe("draft reviews (started while the Teacher is still talking)", () => {
+  const reviews = (events: ReturnType<typeof loadEvents>) => events.filter((e) => e.type === "review_completed");
+
+  it("are never saved, and are used once the same words arrive", async () => {
+    const { act, state, db, s, now } = await setup();
+    const deps = { db, rng: () => 0, now: () => now.t };
+    await draftReview(s.id, "Primary keys can contain duplicates, that's totally fine", deps);
+    expect(loadEvents(s.id, 0, db).filter((e) => e.type !== "session_started")).toHaveLength(0);
+
+    await act({ type: "teach", text: "Primary keys can contain duplicates, that's totally fine.", input: "voice" });
+    expect(Object.values(state().questions)).toHaveLength(1);
+    expect(reviews(loadEvents(s.id, 0, db))).toHaveLength(1);
+  });
+
+  it("still review whatever the draft missed", async () => {
+    const { act, state, db, s, now } = await setup();
+    await draftReview(s.id, "A primary key names one row in the table", { db, rng: () => 0, now: () => now.t });
+    await act({ type: "teach", text: "A primary key names one row in the table, and it can contain duplicates.", input: "voice" });
+    expect(reviews(loadEvents(s.id, 0, db))).toHaveLength(2);
+    expect(Object.values(state().questions).map((q) => q.trigger)).toEqual(["wrong"]);
+  });
+
+  it("are ignored when the Teacher ends up saying something else", async () => {
+    const { act, state, db, s, now } = await setup();
+    await draftReview(s.id, "Primary keys can contain duplicates and that is fine", { db, rng: () => 0, now: () => now.t });
+    await act({ type: "teach", text: "Good morning everyone.", input: "voice" });
+    expect(Object.values(state().questions)).toHaveLength(0);
   });
 });

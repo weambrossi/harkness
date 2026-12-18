@@ -53,6 +53,9 @@ export async function listVoices(): Promise<Voice[]> {
   return voices;
 }
 
+/** This account can't use that voice (it needs a paid plan, or it's gone). */
+export class VoiceRefusedError extends Error {}
+
 export type SpeechChunk = {
   audioBase64: string;
   alignment: { characters: string[]; startTimes: number[]; endTimes: number[] } | null;
@@ -77,6 +80,7 @@ export async function* streamSpeech(voiceId: string, text: string, signal?: Abor
     }),
     signal,
   });
+  if (res.status === 402 || res.status === 404) throw new VoiceRefusedError(`ElevenLabs refused voice ${voiceId} (${res.status})`);
   if (!res.ok || !res.body) throw new Error(`ElevenLabs TTS failed (${res.status})`);
 
   const reader = res.body.getReader();

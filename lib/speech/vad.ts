@@ -27,6 +27,8 @@ export type VadOptions = {
 export type Vad = {
   feed(level: number, at: number): VadEvent | null;
   speaking(): boolean;
+  /** How long the Teacher has been silent mid-utterance; 0 while there is voice or nobody is talking. */
+  quietFor(at: number): number;
   reset(): void;
 };
 
@@ -74,6 +76,7 @@ export function createVad(opts: VadOptions): Vad {
       return null;
     },
     speaking: () => speaking,
+    quietFor: (at) => (speaking ? at - lastVoiced : 0),
     reset() {
       speaking = false;
       voicedMs = 0;
