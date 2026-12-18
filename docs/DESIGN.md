@@ -151,7 +151,7 @@ Three colour cards on a new classroom (yellow, blue, pink): a marker check, one 
 The first thing on a classroom: the next concept's title and one big button, on the full classroom colour. The class peeks over its bottom edge and the files are a stack of kind icons; each opens a short menu to edit, remove or add. No sentences on the card.
 
 ### Concept road
-`components/classrooms/concept-road.tsx`. Concepts are chunky round stops on a winding road, in order. Taught stops are ticked in the classroom colour at its strength intensity, the next stop is solid ink with a student standing on it, the rest are numbered. Nothing is locked: any stop opens its summary and a button to teach it.
+`components/classrooms/concept-road.tsx`. Concepts are chunky round stops on a winding road, in order. Taught stops are ticked in the classroom colour at its strength intensity, the next stop is solid ink with a student waiting beside it, the rest are numbered. The road stays narrow: stops are 72px wide, swing at most 71px either side of the centre line, and sit 90px apart with no line joining them. Nothing is locked: any stop opens its summary and a button to teach it.
 
 All other cards are plain white panels.
 
