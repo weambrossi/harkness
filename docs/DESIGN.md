@@ -118,7 +118,7 @@ Soft pastel tiles, like a colourful course dashboard:
 - on the home grid each card has a round white arrow chip that turns on hover
 
 ### Icon chips
-Round 24px pops of palette colour behind a nav icon (sidebar: Home yellow, New classroom mint, Saved students pink, Settings lavender). Icon ink is `#1B2233`.
+Round 24px pops of palette colour behind a nav icon (sidebar: Home yellow). Icon ink is `#1B2233`. New classroom and the bottom row use plain `--ink` icons with no chip, so they don't read as classrooms.
 
 ### Mascot
 `components/brand/mascot.tsx`, image at `public/brand/mascot.png`. A rounded yellow tile that sits still and wiggles only when hovered directly. Used in the sidebar header next to the wordmark and on empty states. Nowhere else.
@@ -162,7 +162,7 @@ All other cards are plain white panels.
 ## Layout
 
 ### App shell (Notion-style)
-- **Left sidebar** (`--panel`, 240px, 1px right border): Harkness wordmark, Home, the classroom list (each row has its colour tab), "+ New classroom", Saved students, Settings, and the theme toggle at the bottom.
+- **Left sidebar** (`--panel`, 240px, 1px right border): Harkness wordmark, Home, the classroom list (each row has its colour tab), "+ New classroom", and a bottom row of three plain icons: profile, Settings, and the current theme (monitor, sun or moon), which opens a menu to change it. Saved students opens from a classroom's ⋯ options menu.
 - **Main area:** the graph-paper page, with content in a centred white panel (max ~960px) or directly on the paper for grid views.
 - **Classroom page:** name and a "…" menu, the start card, then the concept road beside past classes and last scores. There are no tabs: Material, Concepts, Students, Past classes and Progress open from the part of the home page they belong to, each with a link back to the classroom.
 
@@ -251,7 +251,7 @@ Blobs change state by swapping SVG face and arm parts. Image-based styles swap i
 
 ## Theming
 
-- **Light** (default) and **dark** (Notion dark), following the **system setting** by default, with a toggle in the sidebar.
+- **Light** (default) and **dark** (Notion dark), following the **system setting** by default, with a theme menu in the sidebar.
 - All colours are CSS variables (tokens above), mapped to Tailwind and shadcn/ui theme variables, so no component hard-codes a colour.
 
 ## Reference

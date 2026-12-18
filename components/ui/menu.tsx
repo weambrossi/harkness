@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * A button that opens a small panel under it. Holds links and buttons in
+ * A button that opens a small panel under (or over) it. Holds links and buttons in
  * normal tab order; closes on Esc, an outside click, or `close()`.
  */
 export function Menu({
@@ -13,6 +13,7 @@ export function Menu({
   children,
   triggerClassName,
   align = "start",
+  side = "bottom",
   className,
 }: {
   /** Accessible name and tooltip for the trigger. */
@@ -21,6 +22,8 @@ export function Menu({
   children: (close: () => void) => ReactNode;
   triggerClassName?: string;
   align?: "start" | "end";
+  /** Which side of the trigger the panel opens on. */
+  side?: "top" | "bottom";
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -61,7 +64,8 @@ export function Menu({
       {open && (
         <div
           className={cn(
-            "anim-fade absolute top-full z-30 mt-2 w-[min(300px,calc(100vw-72px))] rounded-lg border border-line bg-panel p-2 text-ink shadow-pop",
+            "anim-fade absolute z-30 w-[min(300px,calc(100vw-72px))] rounded-lg border border-line bg-panel p-2 text-ink shadow-pop",
+            side === "top" ? "bottom-full mb-2" : "top-full mt-2",
             align === "end" ? "right-0" : "left-0",
             className,
           )}

@@ -23,6 +23,11 @@ function refreshBriefs(classroomId: string) {
   revalidatePath(`/classrooms/${classroomId}`, "layout");
 }
 
+/** Every classroom shows the saved students, so refresh them all. */
+function revalidateSaved() {
+  revalidatePath("/(app)/classrooms/[classroomId]", "layout");
+}
+
 function validate(settings: StudentSettings): string | undefined {
   const parsed = StudentSettingsSchema.safeParse(settings);
   return parsed.success ? undefined : z.prettifyError(parsed.error);
@@ -61,15 +66,14 @@ export async function removeStudentAction(classroomId: string, studentId: string
 
 export async function saveToLibraryAction(classroomId: string, studentId: string) {
   saveToLibrary(classroomId, studentId);
-  revalidatePath("/students");
-  revalidatePath(`/classrooms/${classroomId}`, "layout");
+  revalidateSaved();
 }
 
 export async function createSavedStudentAction(settings: StudentSettings): Promise<Result> {
   const error = validate(settings);
   if (error) return { error };
   createSavedStudent(settings);
-  revalidatePath("/students");
+  revalidateSaved();
   return {};
 }
 
@@ -77,11 +81,11 @@ export async function updateSavedStudentAction(id: string, settings: StudentSett
   const error = validate(settings);
   if (error) return { error };
   updateSavedStudent(id, settings);
-  revalidatePath("/students");
+  revalidateSaved();
   return {};
 }
 
 export async function deleteSavedStudentAction(id: string) {
   deleteSavedStudent(id);
-  revalidatePath("/students");
+  revalidateSaved();
 }

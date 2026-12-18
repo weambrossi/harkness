@@ -1,8 +1,7 @@
-import { PageTitle } from "@/components/stationery/page-title";
-import { PageContainer } from "@/components/shell/page-container";
 import { SavedStudentsManager } from "@/components/students/saved-students-manager";
 import { listSavedStudents } from "@/lib/server/students";
 
+/** The Teacher's saved students, shared by every classroom. Opened from the classroom's options menu. */
 export default function SavedStudentsPage() {
   const saved = listSavedStudents().map((s) => ({
     id: s.id,
@@ -15,10 +14,5 @@ export default function SavedStudentsPage() {
       voiceId: s.voiceId,
     },
   }));
-  return (
-    <PageContainer>
-      <PageTitle className="mb-8">Saved students</PageTitle>
-      <SavedStudentsManager saved={saved} />
-    </PageContainer>
-  );
+  return <SavedStudentsManager saved={saved} />;
 }

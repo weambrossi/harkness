@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { Home, Plus, Settings, Users } from "lucide-react";
+import { Home, Plus } from "lucide-react";
 import { NavLink } from "./nav-link";
 import { MobileNav } from "./mobile-nav";
+import { SidebarFooter } from "./sidebar-footer";
 import { Mascot } from "@/components/brand/mascot";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { colorHex, type ClassroomColor } from "@/lib/palette";
 
 export type SidebarClassroom = { id: string; name: string; color: ClassroomColor };
@@ -19,6 +19,11 @@ function Chip({ color, children }: { color: string; children: React.ReactNode })
   );
 }
 
+/** An uncoloured nav icon, so actions don't read as classrooms (whose dots carry colour). */
+function PlainIcon({ children }: { children: React.ReactNode }) {
+  return <span className="flex h-6 w-6 shrink-0 items-center justify-center text-ink">{children}</span>;
+}
+
 /** Mascot + wordmark, linking home. */
 export function Wordmark({ size = 40 }: { size?: number }) {
   return (
@@ -29,7 +34,7 @@ export function Wordmark({ size = 40 }: { size?: number }) {
   );
 }
 
-/** The nav list and theme toggle, shared by the desktop sidebar and the phone drawer. */
+/** The nav list and footer icons, shared by the desktop sidebar and the phone drawer. */
 function NavContents({ classrooms }: { classrooms: SidebarClassroom[] }) {
   return (
     <>
@@ -51,31 +56,14 @@ function NavContents({ classrooms }: { classrooms: SidebarClassroom[] }) {
           </NavLink>
         ))}
         <NavLink href="/classrooms/new">
-          <Chip color="var(--pop-mint)">
+          <PlainIcon>
             <Plus {...icon} />
-          </Chip>
+          </PlainIcon>
           New classroom
         </NavLink>
-
-        <div className="mt-5 flex flex-col gap-0.5">
-          <NavLink href="/students">
-            <Chip color="var(--pop-pink)">
-              <Users {...icon} />
-            </Chip>
-            Saved students
-          </NavLink>
-          <NavLink href="/settings">
-            <Chip color="var(--pop-lavender)">
-              <Settings {...icon} />
-            </Chip>
-            Settings
-          </NavLink>
-        </div>
       </nav>
 
-      <div className="border-t border-line p-3">
-        <ThemeToggle />
-      </div>
+      <SidebarFooter />
     </>
   );
 }

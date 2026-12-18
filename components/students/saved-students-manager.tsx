@@ -12,7 +12,7 @@ import { PERSONA_LABELS, levelLabel, type StudentSettings } from "@/lib/students
 type SavedView = { id: string; settings: StudentSettings };
 const icon = { size: 14, strokeWidth: 1.5 } as const;
 
-/** The Teacher's reusable student library (SPEC §2). Seat them from any classroom's Students tab. */
+/** The Teacher's reusable student library (SPEC §2). Shared by every classroom. */
 export function SavedStudentsManager({ saved }: { saved: SavedView[] }) {
   const [editing, setEditing] = useState<SavedView | null>(null);
   const [creating, setCreating] = useState(false);
