@@ -38,7 +38,7 @@ app/
       sessions/new/page.tsx   ← session setup (M4)
       sessions/[sessionId]/report/page.tsx   (M5)
       progress/page.tsx       (M8)
-    students/page.tsx         ← Saved students
+    classrooms/[classroomId]/saved-students/page.tsx  ← Saved students
     settings/page.tsx
   (live)/                     ← routes WITHOUT the sidebar (focus mode)
     live/[sessionId]/page.tsx ← classroom screen (M4)

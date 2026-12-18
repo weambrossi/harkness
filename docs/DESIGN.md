@@ -118,7 +118,7 @@ Soft pastel tiles, like a colourful course dashboard:
 - on the home grid each card has a round white arrow chip that turns on hover
 
 ### Icon chips
-Round 24px pops of palette colour behind a nav icon (sidebar: Home yellow, New classroom mint, Saved students pink, Settings lavender). Icon ink is `#1B2233`.
+Round 24px pops of palette colour behind a nav icon (sidebar: Home yellow). Icon ink is `#1B2233`. New classroom and the bottom row use plain `--ink` icons with no chip, so they don't read as classrooms.
 
 ### Mascot
 `components/brand/mascot.tsx`, image at `public/brand/mascot.png`. A rounded yellow tile that sits still and wiggles only when hovered directly. Used in the sidebar header next to the wordmark and on empty states. Nowhere else.
@@ -151,7 +151,7 @@ Three colour cards on a new classroom (yellow, blue, pink): a marker check, one 
 The first thing on a classroom: the next concept's title and one big button, on the full classroom colour. The class peeks over its bottom edge and the files are a stack of kind icons; each opens a short menu to edit, remove or add. No sentences on the card.
 
 ### Concept road
-`components/classrooms/concept-road.tsx`. Concepts are chunky round stops on a winding road, in order. Taught stops are ticked in the classroom colour at its strength intensity, the next stop is solid ink with a student standing on it, the rest are numbered. Nothing is locked: any stop opens its summary and a button to teach it.
+`components/classrooms/concept-road.tsx`. Concepts are chunky round stops on a winding road, in order. Taught stops are ticked in the classroom colour at its strength intensity, the next stop is solid ink with a student waiting beside it, the rest are numbered. The road stays narrow: stops are 72px wide, swing at most 71px either side of the centre line, and sit 90px apart with no line joining them. Nothing is locked: any stop opens its summary and a button to teach it.
 
 All other cards are plain white panels.
 
@@ -162,7 +162,7 @@ All other cards are plain white panels.
 ## Layout
 
 ### App shell (Notion-style)
-- **Left sidebar** (`--panel`, 240px, 1px right border): Harkness wordmark, Home, the classroom list (each row has its colour tab), "+ New classroom", Saved students, Settings, and the theme toggle at the bottom.
+- **Left sidebar** (`--panel`, 240px, 1px right border): Harkness wordmark, Home, the classroom list (each row has its colour tab), "+ New classroom", and a bottom row of three plain icons: profile, Settings, and the current theme (monitor, sun or moon), which opens a menu to change it. Saved students opens from a classroom's ⋯ options menu.
 - **Main area:** the graph-paper page, with content in a centred white panel (max ~960px) or directly on the paper for grid views.
 - **Classroom page:** name and a "…" menu, the start card, then the concept road beside past classes and last scores. There are no tabs: Material, Concepts, Students, Past classes and Progress open from the part of the home page they belong to, each with a link back to the classroom.
 
@@ -251,7 +251,7 @@ Blobs change state by swapping SVG face and arm parts. Image-based styles swap i
 
 ## Theming
 
-- **Light** (default) and **dark** (Notion dark), following the **system setting** by default, with a toggle in the sidebar.
+- **Light** (default) and **dark** (Notion dark), following the **system setting** by default, with a theme menu in the sidebar.
 - All colours are CSS variables (tokens above), mapped to Tailwind and shadcn/ui theme variables, so no component hard-codes a colour.
 
 ## Reference

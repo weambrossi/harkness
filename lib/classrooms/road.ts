@@ -2,27 +2,23 @@ import type { Rating } from "@/lib/scoring/strength";
 
 /** The winding concept road on a classroom's home page (docs/DESIGN.md "Concept road"). */
 
-/** Vertical distance between stops, and from the top edge to the first one (px). */
-export const ROAD_STEP = 124;
-export const ROAD_TOP = 48;
+/** Sideways offset of each stop from the road's centre line (px), repeating every 8 stops. */
+const SWING = [0, -48, -71, -48, 0, 48, 71, 48];
+/** Distance between the centres of neighbouring stops (px), the same all the way down. */
+export const ROAD_GAP = 90;
+/** From the top edge to the first stop's centre (px). */
+const ROAD_TOP = 40;
 
-/** Where stop `i` sits: x in % of the road's width, y in px. It never lands mid-road, so its label always has a wide side. */
-export function roadStop(i: number): { x: number; y: number } {
-  return { x: Math.round(50 - 30 * Math.cos((i * Math.PI) / 3)), y: ROAD_TOP + i * ROAD_STEP };
-}
-
-/** SVG path through stops 0..count-1, for a viewBox 100 wide and 1 unit per px tall. */
-export function roadPath(count: number): string {
-  let d = "";
+/** Centres of the first `count` stops: x in px from the road's centre line, y in px from its top. */
+export function roadStops(count: number): { x: number; y: number }[] {
+  const stops: { x: number; y: number }[] = [];
   for (let i = 0; i < count; i++) {
-    const { x, y } = roadStop(i);
-    if (i === 0) d = `M ${x} ${y}`;
-    else {
-      const prev = roadStop(i - 1);
-      d += ` C ${prev.x} ${prev.y + ROAD_STEP / 2} ${x} ${y - ROAD_STEP / 2} ${x} ${y}`;
-    }
+    const x = SWING[i % SWING.length];
+    const prev = stops[i - 1];
+    // Steeper where the road turns, so stops stay evenly spaced along the curve.
+    stops.push({ x, y: prev ? Math.round(prev.y + Math.sqrt(ROAD_GAP ** 2 - (x - prev.x) ** 2)) : ROAD_TOP });
   }
-  return d;
+  return stops;
 }
 
 type Teachable = { rating: Rating | "untaught"; score: number | null };

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { nextConceptIndex, roadPath, roadStop } from "./road";
+import { nextConceptIndex, ROAD_GAP, roadStops } from "./road";
 
 const no = { rating: "untaught", score: null } as const;
 const yes = (score: number) => ({ rating: "okay", score }) as const;
@@ -14,16 +14,16 @@ describe("nextConceptIndex", () => {
 });
 
 describe("road", () => {
-  test("stops stay on the page and off its middle, so labels fit", () => {
-    for (let i = 0; i < 24; i++) {
-      const { x } = roadStop(i);
-      expect(x).toBeGreaterThanOrEqual(20);
-      expect(x).toBeLessThanOrEqual(80);
-      expect(Math.abs(x - 50)).toBeGreaterThanOrEqual(15);
-    }
+  const stops = roadStops(24);
+  test("starts on the centre line and stays narrow", () => {
+    expect(roadStops(0)).toEqual([]);
+    expect(stops[0].x).toBe(0);
+    for (const { x } of stops) expect(Math.abs(x)).toBeLessThanOrEqual(72);
   });
-  test("path has one curve between each pair of stops", () => {
-    expect(roadPath(0)).toBe("");
-    expect(roadPath(4).match(/C/g)).toHaveLength(3);
+  test("stops are evenly spaced along the curve", () => {
+    for (let i = 1; i < stops.length; i++) {
+      const gap = Math.hypot(stops[i].x - stops[i - 1].x, stops[i].y - stops[i - 1].y);
+      expect(Math.abs(gap - ROAD_GAP)).toBeLessThan(1);
+    }
   });
 });

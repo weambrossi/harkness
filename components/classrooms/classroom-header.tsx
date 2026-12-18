@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, Ellipsis, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Ellipsis, Pencil, Trash2, Users } from "lucide-react";
 import { deleteClassroomAction, renameClassroomAction } from "@/app/actions/classrooms";
 import { Highlighter } from "@/components/stationery/highlighter";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ const PAGES: Record<string, string> = {
   material: "Material",
   concepts: "Concepts",
   students: "Students",
+  "saved-students": "Saved students",
   sessions: "Past classes",
   progress: "Progress",
   "sessions/new": "Start teaching",
@@ -115,6 +116,9 @@ function HomeHeader({ id, name }: { id: string; name: string }) {
               >
                 <Pencil size={16} strokeWidth={1.5} aria-hidden /> Rename
               </button>
+              <Link href={`/classrooms/${id}/saved-students`} className={menuRow} onClick={close}>
+                <Users size={16} strokeWidth={1.5} aria-hidden /> Saved students
+              </Link>
               <button
                 type="button"
                 className={menuRow}
