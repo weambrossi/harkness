@@ -139,9 +139,17 @@ Used as **choice cards**:
 - the **classroom grid** on the home page: one card per classroom in its colour
 - the **Guided / Open mode choice** when starting a session
 
+- the **setup cards** on a new classroom (below)
+
+### Marker check
+`components/stationery/marker-check.tsx`. A wobbly hand-drawn checkbox ticked with a fat marker. **Never green**: black ink on colour cards, `--ink` elsewhere. Used on the setup cards and the student picker.
+
+### Setup cards
+Three colour cards on a new classroom (yellow, blue, pink): a marker check, one small piece of art and a title, with no body text. Each to-do card is one big button: material opens "What are you teaching?" (files or a link), students opens "Who's in your class?". While the cards show, the page below never repeats the same request. Art is a black line doodle (`components/stationery/doodles.tsx`) or the blobs themselves.
+
 All other cards are plain white panels. Classroom tabs are pills: the active one is solid ink.
 
-**Not used:** washi tape, margin rules, doodles, paper textures.
+**Not used:** washi tape, margin rules, paper textures, or doodles outside the setup cards.
 
 ---
 
@@ -150,7 +158,7 @@ All other cards are plain white panels. Classroom tabs are pills: the active one
 ### App shell (Notion-style)
 - **Left sidebar** (`--panel`, 240px, 1px right border): Harkness wordmark, Home, the classroom list (each row has its colour tab), "+ New classroom", Saved students, Settings, and the theme toggle at the bottom.
 - **Main area:** the graph-paper page, with content in a centred white panel (max ~960px) or directly on the paper for grid views.
-- **Classroom page:** serif title with a highlighter stroke, and tabs: **Material · Concepts · Students · Sessions · Progress**.
+- **Classroom page:** serif title with a highlighter stroke, and tabs: **Material · Concepts · Students · Sessions · Progress**. One plain sentence under the tabs says what the open tab is for.
 
 ### Classroom screen (live session)
 Deliberately simple: **see the students, see their hands, hear and read their questions, keep teaching.**

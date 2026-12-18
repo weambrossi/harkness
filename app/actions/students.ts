@@ -28,27 +28,22 @@ function validate(settings: StudentSettings): string | undefined {
   return parsed.success ? undefined : z.prettifyError(parsed.error);
 }
 
-export async function seatPresetAction(classroomId: string, presetId: string) {
-  seatStudent(classroomId, { source: "preset", sourceId: presetId });
-  refreshBriefs(classroomId);
-}
+export type SeatPick = Parameters<typeof seatStudent>[1];
 
-export async function seatSavedAction(classroomId: string, savedId: string) {
-  seatStudent(classroomId, { source: "saved", sourceId: savedId });
+/** Seats every picked student at once, in the order they were picked. */
+export async function seatStudentsAction(classroomId: string, picks: SeatPick[]): Promise<Result> {
+  for (const p of picks) {
+    const error = p.source === "custom" ? validate(p.settings) : undefined;
+    if (error) return { error };
+  }
+  for (const p of picks) seatStudent(classroomId, p);
   refreshBriefs(classroomId);
+  return {};
 }
 
 export async function seatDefaultClassAction(classroomId: string) {
   seatDefaultClass(classroomId);
   refreshBriefs(classroomId);
-}
-
-export async function seatCustomAction(classroomId: string, settings: StudentSettings): Promise<Result> {
-  const error = validate(settings);
-  if (error) return { error };
-  seatStudent(classroomId, { source: "custom", settings });
-  refreshBriefs(classroomId);
-  return {};
 }
 
 export async function updateStudentAction(classroomId: string, studentId: string, settings: StudentSettings): Promise<Result> {

@@ -261,6 +261,21 @@ body {
   box-shadow: 0 12px 24px -14px rgb(0 0 0 / 0.28);
 }
 
+/* A finished card isn't clickable, so it doesn't lift. */
+.sticky-note-still:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+/* Marker check: the tick is swiped on from left to right. */
+@keyframes marker-tick {
+  from { clip-path: inset(-10% 100% -10% -10%); }
+  to { clip-path: inset(-10% -10% -10% -10%); }
+}
+.marker-tick {
+  animation: marker-tick 260ms ease-out;
+}
+
 /* Phone menu drawer slides in from the right. */
 @keyframes drawer-in {
   from { transform: translateX(100%); }

@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { setupHiddenCookie } from "@/lib/classrooms/setup";
 import { listMaterials } from "@/lib/server/material/service";
 import { MaterialManager } from "@/components/material/material-manager";
 
@@ -14,5 +16,7 @@ export default async function MaterialPage({ params }: PageProps<"/classrooms/[c
     sizeBytes: m.sizeBytes,
     charCount: m.charCount,
   }));
-  return <MaterialManager classroomId={classroomId} initial={materials} />;
+  // With no material the setup cards show unless the teacher hid them.
+  const setupVisible = !(await cookies()).has(setupHiddenCookie(classroomId));
+  return <MaterialManager classroomId={classroomId} initial={materials} setupVisible={setupVisible} />;
 }
