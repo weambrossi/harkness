@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import type { agentTopic } from "@/lib/material/notes";
 import { shortLocator, type Locator } from "@/lib/material/types";
 
 export type PromptChunk = { id: string; materialName: string; locator: Locator; text: string };
@@ -11,6 +12,13 @@ export function formatChunks(chunks: PromptChunk[]): string {
       return `<chunk id="${c.id}" file="${c.materialName}"${where ? ` at="${where}"` : ""}>\n${c.text}\n</chunk>`;
     })
     .join("\n\n");
+}
+
+/** One file's structured notes; `chunkIds` are what concepts cite as sources. */
+export type PromptMaterial = { file: string; subject: string; topics: (ReturnType<typeof agentTopic> & { chunkIds: string[] })[] };
+
+function formatMaterials(files: PromptMaterial[]): string {
+  return files.map((f) => JSON.stringify(f)).join("\n\n");
 }
 
 const ProposedConceptSchema = z.object({
@@ -33,16 +41,16 @@ export const ExtractConceptsSchema = z.object({ concepts: z.array(ProposedConcep
 
 export const EXTRACT_INSTRUCTIONS = `You build the concept list for a study app where a learner (the Teacher) learns material by teaching it to AI students.
 
-From the study material, list the KEY CONCEPTS the Teacher must be able to explain, in a sensible teaching order.
+The study material is JSON: one object per file, already split into topics. From it, list the KEY CONCEPTS the Teacher must be able to explain, in a sensible teaching order.
 - Usually 5–15 concepts, depending on how much material there is. Fewer for short material.
 - Each concept gets 2–6 subtopics: the parts a complete explanation of that concept must cover (e.g. "Supply and demand" → "Price elasticity").
 - Titles are short noun phrases. Summaries say what the learner must be able to explain, not trivia.
 - Only use what the material covers. Don't add outside topics.
-- Cite the chunk IDs (from the <chunk id="..."> tags) that cover each concept and subtopic.
+- Cite the chunkIds of the topics that cover each concept and subtopic.
 - Skip administrative content (syllabus logistics, due dates, page headers).`;
 
-export function extractPrompt(classroomName: string, chunks: PromptChunk[]): string {
-  return `Classroom: ${classroomName}\n\nMaterial:\n\n${formatChunks(chunks)}`;
+export function extractPrompt(classroomName: string, files: PromptMaterial[]): string {
+  return `Classroom: ${classroomName}\n\nMaterial:\n\n${formatMaterials(files)}`;
 }
 
 /* A2 · Merge concepts (strong) */
@@ -77,12 +85,12 @@ New material was added to the classroom. Compare it with the EXISTING concept li
 - If new chunks support existing concepts, list them in extraSources.
 - Concepts marked deleted="true" were removed by the Teacher on purpose: never propose them again, even reworded.
 - Never rename or rewrite existing concepts.
-- Cite chunk IDs from the <chunk id="..."> tags.`;
+- The new material is JSON, split into topics. Cite the chunkIds of the topics you used.`;
 
 export function mergePrompt(
   classroomName: string,
   existing: { id: string; title: string; deleted: boolean; subtopics: { title: string; deleted: boolean }[] }[],
-  chunks: PromptChunk[],
+  files: PromptMaterial[],
 ): string {
   const list = existing
     .map(
@@ -97,5 +105,5 @@ export function mergePrompt(
         }</concept>`,
     )
     .join("\n");
-  return `Classroom: ${classroomName}\n\nEXISTING concept list:\n${list}\n\nNEW material:\n\n${formatChunks(chunks)}`;
+  return `Classroom: ${classroomName}\n\nEXISTING concept list:\n${list}\n\nNEW material:\n\n${formatMaterials(files)}`;
 }

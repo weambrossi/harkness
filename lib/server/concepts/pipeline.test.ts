@@ -3,7 +3,10 @@ import { createDb } from "@/lib/server/db";
 import { createClassroom } from "@/lib/server/classrooms";
 import { materials } from "@/db/schema";
 import { writeChunks } from "@/lib/server/material/service";
-import { fitToBudget, refreshConcepts } from "./pipeline";
+import { fitToBudget } from "@/lib/material/chunk";
+import { refreshConcepts } from "./pipeline";
+import { agentExcerpts } from "@/lib/server/material/notes";
+import { getMaterial } from "@/lib/server/material/service";
 import { deleteConcept, listConcepts, moveConcept, updateConcept, existingForMerge } from "./queries";
 
 function addMaterial(db: ReturnType<typeof createDb>, classroomId: string, name: string, texts: string[]) {
@@ -20,13 +23,19 @@ describe("refreshConcepts (mock model)", () => {
   it("first run extracts concepts with sources; a later upload merges without losing edits", async () => {
     const db = createDb(":memory:");
     const c = createClassroom({ name: "Databases", color: "blue" }, db);
-    addMaterial(db, c.id, "one.pdf", ["Primary keys", "Foreign keys", "Joins", "Indexes", "Normal forms"]);
+    const one = addMaterial(db, c.id, "one.pdf", ["Primary keys", "Foreign keys", "Joins", "Indexes", "Normal forms"]);
 
     await refreshConcepts(c.id, db);
     const first = listConcepts(c.id, db);
     expect(first.length).toBeGreaterThanOrEqual(5);
     expect(first.every((k) => k.subtopics.length >= 1)).toBe(true);
     expect(first.every((k) => k.sourceChunkIds.length >= 1)).toBe(true);
+
+    // The file is stored as structured notes, and agents read those instead of the raw text.
+    const notes = getMaterial(one.id, db)!.notes!;
+    expect(notes.topics.every((t) => t.sources.length > 0 && t.sources.every((id) => !/^c\d+$/.test(id)))).toBe(true);
+    const [excerpt] = agentExcerpts([notes.topics[0].sources[0]], db);
+    expect(JSON.parse(excerpt.text)).toMatchObject({ topic: notes.topics[0].title, from: "p. 1" });
 
     // Teacher edits: rename, delete, reorder.
     updateConcept(c.id, first[0].id, { title: "My renamed concept" }, db);

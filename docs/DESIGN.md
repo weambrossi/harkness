@@ -160,6 +160,9 @@ All other cards are plain white panels. Classroom tabs are pills: the active one
 - **Main area:** the graph-paper page, with content in a centred white panel (max ~960px) or directly on the paper for grid views.
 - **Classroom page:** serif title with a highlighter stroke, and tabs: **Material · Concepts · Students · Sessions · Progress**. One plain sentence under the tabs says what the open tab is for.
 
+- **A file's page** is split by reader: **Outline** (the default: one overview, then a title, a sentence and 2–4 short points per topic), **Agent JSON** (the full structured notes the AI works from) and **Original text**. Never show raw extracted text by default.
+- **While a file is being read**, its row shows a live log: each topic as it's written, with its pages and summary.
+
 ### Classroom screen (live session)
 Deliberately simple: **see the students, see their hands, hear and read their questions, keep teaching.**
 

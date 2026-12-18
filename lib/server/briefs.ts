@@ -1,6 +1,6 @@
 import "server-only";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { materialChunks, materials, studentBriefs, type Student, type StudentBriefRow } from "@/db/schema";
+import { materials, studentBriefs, type Student, type StudentBriefRow } from "@/db/schema";
 import { getDb, type Db } from "@/lib/server/db";
 import { getClassroom } from "@/lib/server/classrooms";
 import { listConcepts } from "@/lib/server/concepts/queries";
@@ -8,6 +8,8 @@ import { listStudents } from "@/lib/server/students";
 import { runJob } from "@/lib/server/ai/run";
 import { BRIEF_INSTRUCTIONS, briefPrompt } from "@/lib/server/ai/prompts/brief";
 import { StudentBriefSchema } from "@/lib/students/brief";
+import { estimateTokens } from "@/lib/material/chunk";
+import { agentExcerpts } from "@/lib/server/material/notes";
 import { briefHash } from "@/lib/briefHash";
 import type { PromptChunk } from "@/lib/server/ai/prompts/concepts";
 import { serialize } from "@/lib/server/queue";
@@ -33,22 +35,13 @@ function buildContext(classroomId: string, db: Db): BriefContext | null {
 
   // Excerpts: the first source chunk of each concept, then more until the budget.
   const wanted = concepts.flatMap((c) => c.sourceChunkIds.slice(0, 2));
-  const rows = wanted.length
-    ? db
-        .select({ id: materialChunks.id, materialId: materialChunks.materialId, locator: materialChunks.locator, text: materialChunks.text, tokens: materialChunks.tokenEstimate })
-        .from(materialChunks)
-        .where(inArray(materialChunks.id, wanted))
-        .all()
-    : [];
   const names = new Map(mats.map((m) => [m.id, m.filename]));
   const excerpts: PromptChunk[] = [];
   let used = 0;
-  for (const id of wanted) {
-    const r = rows.find((x) => x.id === id);
-    if (!r || excerpts.some((e) => e.id === id)) continue;
-    if (used + r.tokens > EXCERPT_BUDGET_TOKENS) break;
-    used += r.tokens;
-    excerpts.push({ id: r.id, materialName: names.get(r.materialId) ?? "material", locator: r.locator, text: r.text });
+  for (const e of agentExcerpts([...new Set(wanted)], db)) {
+    used += estimateTokens(e.text);
+    if (used > EXCERPT_BUDGET_TOKENS) break;
+    excerpts.push({ id: e.id, materialName: names.get(e.materialId) ?? "material", locator: e.locator, text: e.text });
   }
 
   return { classroomName: classroom.name, concepts, materialIds: mats.map((m) => m.id), excerpts };

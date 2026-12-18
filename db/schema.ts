@@ -7,6 +7,7 @@ import { createId } from "@paralleldrive/cuid2";
 import type { ClassroomColor } from "@/lib/palette";
 import type { AvatarSpec, Persona } from "@/lib/students/types";
 import type { Locator } from "@/lib/material/types";
+import type { MaterialNotes } from "@/lib/material/notes";
 import type { StudentBrief } from "@/lib/students/brief";
 
 const id = () =>
@@ -62,6 +63,8 @@ export const materials = sqliteTable(
       .notNull()
       .default("pending"),
     conceptsError: text("concepts_error"),
+    /** Structured notes: the Teacher's outline and the agents' JSON. Null until the file has been read. */
+    notes: text("notes", { mode: "json" }).$type<MaterialNotes>(),
     createdAt: createdAt(),
   },
   (t) => [index("materials_classroom_idx").on(t.classroomId)],

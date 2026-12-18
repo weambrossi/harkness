@@ -9,6 +9,8 @@ import type { AiJobName } from "./run";
 type MockContext = { prompt: string };
 type Mock = unknown | ((ctx: MockContext) => unknown);
 
+/** Chunk ids cited inside the structured notes JSON. */
+const noteChunkIds = (prompt: string) => [...prompt.matchAll(/"chunkIds":\[([^\]]*)\]/g)].flatMap((m) => JSON.parse(`[${m[1]}]`) as string[]);
 const ids = (prompt: string, tag: string) => [...prompt.matchAll(new RegExp(`<${tag} id="([^"]+)"`, "g"))].map((m) => m[1]);
 const pick = <T,>(arr: T[], i: number) => (arr.length ? arr[i % arr.length] : undefined);
 
@@ -23,8 +25,22 @@ const MOCK_CONCEPTS = [
 const MOCKS: Partial<Record<AiJobName, Mock>> = {
   ping: { reply: "Hello from the mock model!" },
 
+  structureMaterial: ({ prompt }: MockContext) => ({
+    subject: "Mock subject",
+    overview: "Mock overview of the file.",
+    topics: ids(prompt, "chunk").map((id, i) => ({
+      title: `Topic ${i + 1}`,
+      sources: [id],
+      summary: "Mock summary of this topic.",
+      keyPoints: ["First point", "Second point"],
+      facts: [{ name: "Example fact", detail: "A detail only agents see." }],
+      examples: [],
+      pitfalls: [],
+    })),
+  }),
+
   extractConcepts: ({ prompt }: MockContext) => {
-    const chunkIds = ids(prompt, "chunk");
+    const chunkIds = noteChunkIds(prompt);
     return {
       concepts: MOCK_CONCEPTS.map(([title, subs], i) => ({
         title,
@@ -36,7 +52,7 @@ const MOCKS: Partial<Record<AiJobName, Mock>> = {
   },
 
   mergeConcepts: ({ prompt }: MockContext) => {
-    const chunkIds = ids(prompt, "chunk");
+    const chunkIds = noteChunkIds(prompt);
     return {
       newConcepts: [
         {

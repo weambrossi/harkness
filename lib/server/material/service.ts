@@ -61,6 +61,8 @@ export function writeChunks(material: Pick<Material, "id" | "classroomId">, draf
     tx.update(materials)
       .set({
         status: "extracted",
+        // Notes cite chunk ids, so new chunks need new notes.
+        notes: null,
         error: null,
         charCount: drafts.reduce((n, d) => n + d.text.length, 0),
       })

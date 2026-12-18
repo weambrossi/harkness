@@ -13,9 +13,10 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react";
-import type { MaterialDto } from "@/app/api/classrooms/[classroomId]/material/route";
+import type { MaterialDto } from "@/lib/server/material/dto";
 import { Button } from "@/components/ui/button";
 import { AddMaterial } from "./add-material";
+import { ProgressLog } from "./progress-log";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { EmptyState, Panel } from "@/components/shell/page-container";
 import { cn } from "@/lib/utils";
@@ -39,12 +40,15 @@ function statusText(m: MaterialDto): string {
   if (m.status === "uploaded" || m.status === "extracting")
     return m.kind === "image" ? "Reading your notes…" : "Extracting text…";
   if (m.status === "failed") return m.error ?? "Couldn't read this file.";
-  if (m.conceptsStatus === "running") return "Finding key concepts…";
+  if (m.conceptsStatus === "running") return "Reading it and picking out what matters…";
   if (m.conceptsStatus === "failed") return m.conceptsError ?? "Couldn't pull concepts from this file.";
+  if (m.progress) return "Writing the outline…";
+  if (m.topicCount) return `${m.subject} · ${m.topicCount} topic${m.topicCount === 1 ? "" : "s"}`;
   return `${m.charCount.toLocaleString()} characters`;
 }
 
 const busy = (m: MaterialDto) =>
+  m.progress != null ||
   m.status === "uploaded" || m.status === "extracting" || m.conceptsStatus === "running" || (m.status === "extracted" && m.conceptsStatus === "pending");
 
 export function MaterialManager({
@@ -127,45 +131,48 @@ export function MaterialManager({
           </div>
           <Panel className="divide-y divide-line">
             {materials.map((m) => (
-              <div key={m.id} className="flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-panel-hover">
-                <span className="text-ink-muted">
-                  <KindIcon kind={m.kind} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  {m.status === "extracted" ? (
-                    <Link
-                      href={`/classrooms/${classroomId}/material/${m.id}`}
-                      className="block truncate font-medium hover:underline"
-                    >
-                      {m.filename}
-                    </Link>
-                  ) : (
-                    <span className="block truncate font-medium">{m.filename}</span>
-                  )}
-                  <p
-                    className={cn(
-                      "flex items-center gap-1.5 text-small",
-                      m.status === "failed" || m.conceptsStatus === "failed" ? "text-danger" : "text-ink-muted",
+              <div key={m.id}>
+                <div className="flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-panel-hover">
+                  <span className="text-ink-muted">
+                    <KindIcon kind={m.kind} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    {m.status === "extracted" ? (
+                      <Link
+                        href={`/classrooms/${classroomId}/material/${m.id}`}
+                        className="block truncate font-medium hover:underline"
+                      >
+                        {m.filename}
+                      </Link>
+                    ) : (
+                      <span className="block truncate font-medium">{m.filename}</span>
                     )}
+                    <p
+                      className={cn(
+                        "flex items-center gap-1.5 text-small",
+                        m.status === "failed" || m.conceptsStatus === "failed" ? "text-danger" : "text-ink-muted",
+                      )}
+                    >
+                      {busy(m) && <Loader2 size={12} className="animate-spin" />}
+                      {statusText(m)}
+                    </p>
+                  </div>
+                  <span className="text-small text-ink-faint">{formatSize(m.sizeBytes)}</span>
+                  {(m.status === "failed" || m.conceptsStatus === "failed") && (
+                    <Button variant="text" size="sm" onClick={() => retry(m.id)}>
+                      <RotateCcw size={14} strokeWidth={1.5} /> Retry
+                    </Button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setToDelete(m)}
+                    aria-label={`Delete ${m.filename}`}
+                    className="rounded-md p-1.5 text-ink-muted hover:bg-panel hover:text-ink"
                   >
-                    {busy(m) && <Loader2 size={12} className="animate-spin" />}
-                    {statusText(m)}
-                  </p>
+                    <Trash2 size={14} strokeWidth={1.5} />
+                  </button>
                 </div>
-                <span className="text-small text-ink-faint">{formatSize(m.sizeBytes)}</span>
-                {(m.status === "failed" || m.conceptsStatus === "failed") && (
-                  <Button variant="text" size="sm" onClick={() => retry(m.id)}>
-                    <RotateCcw size={14} strokeWidth={1.5} /> Retry
-                  </Button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setToDelete(m)}
-                  aria-label={`Delete ${m.filename}`}
-                  className="rounded-md p-1.5 text-ink-muted hover:bg-panel hover:text-ink"
-                >
-                  <Trash2 size={14} strokeWidth={1.5} />
-                </button>
+                {m.progress && <ProgressLog lines={m.progress} className="mx-4 mb-4 sm:ml-11" />}
               </div>
             ))}
           </Panel>

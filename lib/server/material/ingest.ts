@@ -1,6 +1,7 @@
 import "server-only";
 import { background, serialize } from "@/lib/server/queue";
 import { refreshConcepts } from "@/lib/server/concepts/pipeline";
+import { endProgress, logProgress, startProgress } from "./progress";
 import { extractMaterial } from "./service";
 
 /**
@@ -9,7 +10,11 @@ import { extractMaterial } from "./service";
  */
 export function ingestInBackground(materialId: string, classroomId: string) {
   background("ingest", async () => {
+    startProgress(materialId);
+    logProgress(materialId, { key: "open", text: "Opening the file", done: false });
     const ok = await extractMaterial(materialId);
-    if (ok) await serialize(`concepts:${classroomId}`, () => refreshConcepts(classroomId));
+    logProgress(materialId, { key: "open", text: "Opened the file", done: true });
+    if (!ok) return endProgress(materialId);
+    await serialize(`concepts:${classroomId}`, () => refreshConcepts(classroomId));
   });
 }
