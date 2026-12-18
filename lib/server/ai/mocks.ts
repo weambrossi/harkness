@@ -9,8 +9,8 @@ import type { AiJobName } from "./run";
 type MockContext = { prompt: string };
 type Mock = unknown | ((ctx: MockContext) => unknown);
 
-/** Chunk ids cited inside the structured notes JSON. */
-const noteChunkIds = (prompt: string) => [...prompt.matchAll(/"chunkIds":\[([^\]]*)\]/g)].flatMap((m) => JSON.parse(`[${m[1]}]`) as string[]);
+/** Topic refs in the structured notes JSON. */
+const topicIds = (prompt: string) => [...prompt.matchAll(/"id":"(t\d+)"/g)].map((m) => m[1]);
 const ids = (prompt: string, tag: string) => [...prompt.matchAll(new RegExp(`<${tag} id="([^"]+)"`, "g"))].map((m) => m[1]);
 const pick = <T,>(arr: T[], i: number) => (arr.length ? arr[i % arr.length] : undefined);
 
@@ -24,6 +24,8 @@ const MOCK_CONCEPTS = [
 
 const MOCKS: Partial<Record<AiJobName, Mock>> = {
   ping: { reply: "Hello from the mock model!" },
+
+  summariseFile: { subject: "Mock subject", overview: "Mock overview of every part." },
 
   structureMaterial: ({ prompt }: MockContext) => ({
     subject: "Mock subject",
@@ -40,26 +42,26 @@ const MOCKS: Partial<Record<AiJobName, Mock>> = {
   }),
 
   extractConcepts: ({ prompt }: MockContext) => {
-    const chunkIds = noteChunkIds(prompt);
+    const topics = topicIds(prompt);
     return {
       concepts: MOCK_CONCEPTS.map(([title, subs], i) => ({
         title,
         summary: `Mock concept ${i + 1} drawn from the material.`,
-        sourceChunkIds: [pick(chunkIds, i)].filter(Boolean),
-        subtopics: subs.map((s, j) => ({ title: s, summary: "", sourceChunkIds: [pick(chunkIds, i + j)].filter(Boolean) })),
+        topicIds: [pick(topics, i)].filter(Boolean),
+        subtopics: subs.map((s, j) => ({ title: s, summary: "", topicIds: [pick(topics, i + j)].filter(Boolean) })),
       })),
     };
   },
 
   mergeConcepts: ({ prompt }: MockContext) => {
-    const chunkIds = noteChunkIds(prompt);
+    const topics = topicIds(prompt);
     return {
       newConcepts: [
         {
           title: "Related ideas from new material",
           summary: "Mock concept added by a merge.",
-          sourceChunkIds: chunkIds.slice(0, 1),
-          subtopics: [{ title: "Connections", summary: "", sourceChunkIds: chunkIds.slice(0, 1) }],
+          topicIds: topics.slice(0, 1),
+          subtopics: [{ title: "Connections", summary: "", topicIds: topics.slice(0, 1) }],
         },
       ],
       newSubtopics: [],

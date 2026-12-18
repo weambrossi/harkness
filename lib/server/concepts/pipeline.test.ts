@@ -3,10 +3,9 @@ import { createDb } from "@/lib/server/db";
 import { createClassroom } from "@/lib/server/classrooms";
 import { materials } from "@/db/schema";
 import { writeChunks } from "@/lib/server/material/service";
-import { fitToBudget } from "@/lib/material/chunk";
 import { refreshConcepts } from "./pipeline";
 import { agentExcerpts } from "@/lib/server/material/notes";
-import { getMaterial } from "@/lib/server/material/service";
+import { getMaterial, listChunks } from "@/lib/server/material/service";
 import { deleteConcept, listConcepts, moveConcept, updateConcept, existingForMerge } from "./queries";
 
 function addMaterial(db: ReturnType<typeof createDb>, classroomId: string, name: string, texts: string[]) {
@@ -55,13 +54,17 @@ describe("refreshConcepts (mock model)", () => {
   });
 });
 
-describe("fitToBudget", () => {
-  it("keeps everything under budget and samples evenly over it", () => {
-    const chunks = Array.from({ length: 100 }, (_, i) => ({ i, tokenEstimate: 100 }));
-    expect(fitToBudget(chunks, 100_000)).toHaveLength(100);
-    const sampled = fitToBudget(chunks, 2_500);
-    expect(sampled.length).toBeGreaterThanOrEqual(24);
-    expect(sampled.length).toBeLessThanOrEqual(26);
-    expect(sampled.at(-1)!.i).toBeGreaterThan(90);
+describe("long files", () => {
+  it("reads every part of a file too long for one call", async () => {
+    const db = createDb(":memory:");
+    const c = createClassroom({ name: "Long", color: "blue" }, db);
+    // ~300k tokens: far past one part, and past what used to be read at all.
+    const m = addMaterial(db, c.id, "book.pdf", Array.from({ length: 800 }, (_, i) => `Page ${i} `.padEnd(1500, "x")));
+    await refreshConcepts(c.id, db);
+
+    const saved = getMaterial(m.id, db)!;
+    expect(saved.conceptsStatus).toBe("done");
+    expect(saved.notes!.overview).toBe("Mock overview of every part.");
+    expect(saved.notes!.topics.flatMap((t) => t.sources)).toEqual(listChunks(m.id, db).map((k) => k.id));
   });
 });

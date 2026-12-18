@@ -14,6 +14,8 @@ Rules:
 - Leave out slide numbers, course headers, dates and logistics.
 - sources: the ids of the <chunk id="..."> tags the topic comes from.`;
 
+export const OVERVIEW_INSTRUCTIONS = `You get the topic list of one long study file, in order. Write its subject, and an overview a busy human reads first: what the file covers from start to finish, at most 2 short sentences, plain words. Only use the topics given.`;
+
 export function notesPrompt(filename: string, part: { index: number; total: number }, chunks: PromptChunk[]): string {
   return `File: ${filename}${part.total > 1 ? ` (part ${part.index + 1} of ${part.total})` : ""}\n\n${formatChunks(chunks)}`;
 }

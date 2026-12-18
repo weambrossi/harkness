@@ -11,6 +11,7 @@ import { mockFor } from "./mocks";
 export type AiJobName =
   | "ping"
   | "structureMaterial"
+  | "summariseFile"
   | "extractConcepts"
   | "mergeConcepts"
   | "writeStudentBrief"
@@ -125,7 +126,7 @@ export async function runJob<S extends z.ZodType>(opts: RunJobOptions<S>): Promi
   } catch (error) {
     const latencyMs = Date.now() - started;
     const kind = classify(error);
-    logCall({ job: opts.job, tier: opts.tier, model: modelId, latencyMs, ok: false, error: kind });
+    logCall({ job: opts.job, tier: opts.tier, model: modelId, latencyMs, ok: false, error: kind, detail: String(error).slice(0, 300) });
     throw new AiJobError(opts.job, kind, `AI job "${opts.job}" failed (${kind})`, { cause: error });
   }
 }

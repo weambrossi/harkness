@@ -3,25 +3,27 @@ import { and, eq, inArray } from "drizzle-orm";
 import { materialChunks, materials, type Material } from "@/db/schema";
 import { getDb, type Db } from "@/lib/server/db";
 import { runJob } from "@/lib/server/ai/run";
-import { NOTES_INSTRUCTIONS, notesPrompt } from "@/lib/server/ai/prompts/notes";
+import type { Tier } from "@/lib/server/ai/models";
+import { NOTES_INSTRUCTIONS, OVERVIEW_INSTRUCTIONS, notesPrompt } from "@/lib/server/ai/prompts/notes";
 import { agentTopic, MaterialNotesSchema, sourceLabel, type MaterialNotes } from "@/lib/material/notes";
 import type { Locator } from "@/lib/material/types";
-import { fitToBudget } from "@/lib/material/chunk";
 import { background, serialize } from "@/lib/server/queue";
 import { endProgress, logProgress, progressOf, startProgress } from "./progress";
 import { getMaterial, listChunks } from "./service";
 
-/** Most of one file we read, and how much of it goes into each model call. */
-const FILE_BUDGET_TOKENS = 120_000;
+/** How much of a file goes into each model call, and how many calls run at once. */
 const PART_TOKENS = 12_000;
-const PARALLEL_PARTS = 3;
+const PARALLEL_PARTS = 10;
 
-/** Reads one file into structured notes and stores them. Throws if the model fails. */
+/**
+ * Reads one whole file into structured notes and stores them. Throws if the
+ * model fails. A file that fits in one part (most lectures) gets the strong
+ * model; longer ones are read in parallel by the fast one.
+ */
 export async function structureMaterial(material: Material, db: Db = getDb()): Promise<MaterialNotes> {
-  const chunks = fitToBudget(listChunks(material.id, db), FILE_BUDGET_TOKENS);
-  const parts: (typeof chunks)[] = [];
+  const parts: ReturnType<typeof listChunks>[] = [];
   let size = Infinity;
-  for (const c of chunks) {
+  for (const c of listChunks(material.id, db)) {
     if (size + c.tokenEstimate > PART_TOKENS) {
       parts.push([]);
       size = 0;
@@ -30,28 +32,66 @@ export async function structureMaterial(material: Material, db: Db = getDb()): P
     size += c.tokenEstimate;
   }
 
-  const results: MaterialNotes[] = [];
-  for (let i = 0; i < parts.length; i += PARALLEL_PARTS) {
-    results.push(
-      ...(await Promise.all(
-        parts.slice(i, i + PARALLEL_PARTS).map((part, j) => structurePart(material, part, { index: i + j, total: parts.length })),
-      )),
-    );
-  }
+  const total = parts.length;
+  const results = await mapPool(parts, PARALLEL_PARTS, async (part, index) => {
+    if (total === 1) return structurePart(material, part, { index, total }, "strong");
+    try {
+      return await structurePart(material, part, { index, total }, "fast");
+    } catch (error) {
+      // Never leave a gap: a part the fast model can't do goes to the strong one.
+      console.warn(`[structureMaterial] part ${index + 1}/${total} retried`, error);
+      return structurePart(material, part, { index, total }, "strong");
+    }
+  });
 
-  const notes: MaterialNotes = {
-    subject: results[0]?.subject ?? material.filename,
-    overview: results[0]?.overview ?? "",
-    topics: results.flatMap((r) => r.topics),
-  };
+  const topics = results.flatMap((r) => r.topics);
+  const head = total === 1 ? results[0] : await summariseFile(material, topics);
+  const notes: MaterialNotes = { subject: head?.subject ?? material.filename, overview: head?.overview ?? "", topics };
   db.update(materials).set({ notes }).where(eq(materials.id, material.id)).run();
   return notes;
+}
+
+/** Title and overview for a file read in parts, from every part's topics. */
+async function summariseFile(material: Material, topics: MaterialNotes["topics"]) {
+  const line = { key: "overview", text: "Writing the overview" };
+  logProgress(material.id, { ...line, done: false });
+  const { output } = await runJob({
+    job: "summariseFile",
+    tier: "fast",
+    schema: MaterialNotesSchema.pick({ subject: true, overview: true }),
+    instructions: OVERVIEW_INSTRUCTIONS,
+    prompt: `File: ${material.filename}\n\n${topics.map((t) => `- ${t.title}: ${t.summary}`).join("\n")}`,
+    timeoutMs: 60_000,
+  });
+  logProgress(material.id, { ...line, detail: output.overview, done: true });
+  return output;
+}
+
+/** Runs `fn` over every item, at most `limit` at a time, keeping order. Stops starting work after a failure. */
+async function mapPool<T, R>(items: T[], limit: number, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  let next = 0;
+  let failed = false;
+  const worker = async () => {
+    while (next < items.length && !failed) {
+      const i = next++;
+      try {
+        out[i] = await fn(items[i], i);
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
 }
 
 async function structurePart(
   material: Material,
   chunks: { id: string; locator: Locator; text: string }[],
   part: { index: number; total: number },
+  tier: Tier,
 ): Promise<MaterialNotes> {
   // Short refs ("c3") are quicker and safer for the model to copy than real ids.
   const byRef = new Map(chunks.map((c, i) => [`c${i + 1}`, c]));
@@ -62,7 +102,7 @@ async function structurePart(
 
   const { output } = await runJob({
     job: "structureMaterial",
-    tier: "strong",
+    tier,
     schema: MaterialNotesSchema,
     instructions: NOTES_INSTRUCTIONS,
     prompt: notesPrompt(

@@ -89,20 +89,3 @@ export function chunkLines(text: string, target = TARGET_CHUNK_CHARS): DraftChun
   if (buf.length) flush(lines.length - 1);
   return out;
 }
-
-/** Evenly sample chunks so a single huge file fits the budget. */
-export function fitToBudget<T extends { tokenEstimate: number }>(chunks: T[], budget: number): T[] {
-  const total = chunks.reduce((n, c) => n + c.tokenEstimate, 0);
-  if (total <= budget) return chunks;
-  const keepRatio = budget / total;
-  const out: T[] = [];
-  let acc = 0;
-  chunks.forEach((c, i) => {
-    acc += keepRatio;
-    if (acc >= 1 || i === 0) {
-      out.push(c);
-      acc -= 1;
-    }
-  });
-  return out;
-}

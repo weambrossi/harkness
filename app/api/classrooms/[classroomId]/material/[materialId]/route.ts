@@ -1,5 +1,5 @@
 import { deleteMaterial, getMaterial } from "@/lib/server/material/service";
-import { ingestInBackground } from "@/lib/server/material/ingest";
+import { retryInBackground } from "@/lib/server/material/ingest";
 import { readUpload } from "@/lib/server/files";
 
 type Ctx = RouteContext<"/api/classrooms/[classroomId]/material/[materialId]">;
@@ -19,12 +19,12 @@ export async function GET(_req: Request, ctx: Ctx) {
   });
 }
 
-/** Retry extraction. */
+/** Retry a failed file. */
 export async function POST(_req: Request, ctx: Ctx) {
   const { classroomId, materialId } = await ctx.params;
   const material = getMaterial(materialId);
   if (!material || material.classroomId !== classroomId) return Response.json({ error: "Not found" }, { status: 404 });
-  ingestInBackground(materialId, classroomId);
+  retryInBackground(material);
   return Response.json({ ok: true });
 }
 
