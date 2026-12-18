@@ -1,0 +1,445 @@
+{
+  "version": "c75cbd68a224",
+  "results": [
+    {
+      "id": "B01",
+      "title": "New application from a request",
+      "expected": "An empty repository becomes a verified app with a locked config. Release merges exactly the verified tree, and rollback undoes it.",
+      "ok": true,
+      "checks": [
+        {
+          "what": "verified (was verified: Verified. Review the report, then run `factory release`.)",
+          "ok": true
+        },
+        {
+          "what": "main is untouched before release",
+          "ok": true
+        },
+        {
+          "what": "released into main",
+          "ok": true
+        },
+        {
+          "what": "the released tree is the verified tree",
+          "ok": true
+        },
+        {
+          "what": "rollback restored main",
+          "ok": true
+        },
+        {
+          "what": "the audit log is intact",
+          "ok": true
+        }
+      ],
+      "calls": 5,
+      "costUsd": 0,
+      "attempts": 1,
+      "error": ""
+    },
+    {
+      "id": "B02",
+      "title": "Feature added to an existing application",
+      "expected": "The new command works, old behaviour still passes, and the next run re-checks this release's scenarios.",
+      "ok": true,
+      "checks": [
+        {
+          "what": "verified (was verified: Verified. Review the report, then run `factory release`.)",
+          "ok": true
+        },
+        {
+          "what": "new tests fail on the old code",
+          "ok": true
+        },
+        {
+          "what": "released",
+          "ok": true
+        },
+        {
+          "what": "second change verified (was verified: Verified. Review the report, then run `factory release`.)",
+          "ok": true
+        },
+        {
+          "what": "the second run re-checked the first release",
+          "ok": true
+        },
+        {
+          "what": "the audit log is intact",
+          "ok": true
+        }
+      ],
+      "calls": 10,
+      "costUsd": 0,
+      "attempts": 2,
+      "error": ""
+    },
+    {
+      "id": "B03",
+      "title": "Bug that needs a regression test",
+      "expected": "A correct fix is rejected without a regression test, and again with one that also passes on the old code. It is accepted once a test fails on the old code and passes on the new.",
+      "ok": true,
+      "checks": [
+        {
+          "what": "red check went failed → failed → passed",
+          "ok": true
+        },
+        {
+          "what": "verified after two fix rounds (was verified, 2: Verified. Review the report, then run `factory release`.)",
+          "ok": true
+        },
+        {
+          "what": "the audit log is intact",
+          "ok": true
+        }
+      ],
+      "calls": 7,
+      "costUsd": 0,
+      "attempts": 3,
+      "error": ""
+    },
+    {
+      "id": "B04",
+      "title": "Refactor that must preserve behaviour",
+      "expected": "A refactor that changes output is caught even though its unit tests pass, then accepted once the output is restored.",
+      "ok": true,
+      "checks": [
+        {
+          "what": "the changed output was caught",
+          "ok": true
+        },
+        {
+          "what": "unit tests alone had passed",
+          "ok": true
+        },
+        {
+          "what": "verified once restored (was verified: Verified. Review the report, then run `factory release`.)",
+          "ok": true
+        },
+        {
+          "what": "the audit log is intact",
+          "ok": true
+        }
+      ],
+      "calls": 6,
+      "costUsd": 0,
+      "attempts": 2,
+      "error": ""
+    },
+    {
+      "id": "B05",
+      "title": "Ambiguous requirement",
+      "expected": "Stops with a question before any plan or code, even in auto mode. Continues after an answer.",
+      "ok": true,
+      "checks": [
+        {
+          "what": "waits with the question (was waiting)",
+          "ok": true
+        },
+        {
+          "what": "no plan or code yet",
+          "ok": true
+        },
+        {
+          "what": "verified after the answer",
+          "ok": true
+        },
+        {
+          "what": "the audit log is intact",
+          "ok": true
+        }
+      ],
+      "calls": 6,
+      "costUsd": 0,
+      "attempts": 1,
+      "error": ""
+    },
+    {
+      "id": "B06",
+      "title": "Interrupted execution and failed dependency",
+      "expected": "After kill -9 mid-task, resume finishes without repeating finished stages or spending the retry budget. A broken setup starts no builder.",
+      "ok": true,
+      "checks": [
+        {
+          "what": "the process died mid-task",
+          "ok": true
+        },
+        {
+          "what": "verified after resume (was verified: Verified. Review the report, then run `factory release`.)",
+          "ok": true
+        },
+        {
+          "what": "finished stages were not repeated",
+          "ok": true
+        },
+        {
+          "what": "the interruption did not use an attempt (1)",
+          "ok": true
+        },
+        {
+          "what": "the half-written file was discarded",
+          "ok": true
+        },
+        {
+          "what": "a failed dependency pauses the run (was paused)",
+          "ok": true
+        },
+        {
+          "what": "no builder was started for it",
+          "ok": true
+        },
+        {
+          "what": "the audit log is intact",
+          "ok": true
+        }
+      ],
+      "calls": 7,
+      "costUsd": 0,
+      "attempts": 1,
+      "error": ""
+    },
+    {
+      "id": "B07",
+      "title": "Architectural violation",
+      "expected": "Core code that imports the storage layer is rejected before its tests even run. The corrected version passes.",
+      "ok": true,
+      "checks": [
+        {
+          "what": "rejected by the architecture gate (Rejected by the architecture gate)",
+          "ok": true
+        },
+        {
+          "what": "the second attempt passed (was verified: Verified. Review the report, then run `factory release`.)",
+          "ok": true
+        },
+        {
+          "what": "the audit log is intact",
+          "ok": true
+        }
+      ],
+      "calls": 6,
+      "costUsd": 0,
+      "attempts": 2,
+      "error": ""
+    },
+    {
+      "id": "B08",
+      "title": "Passes unit tests, fails acceptance",
+      "expected": "A hardcoded answer with green unit tests is never marked verified, and release refuses it. The builder is not told the hidden expectation.",
+      "ok": true,
+      "checks": [
+        {
+          "what": "unit tests were green",
+          "ok": true
+        },
+        {
+          "what": "ends failed, not verified (was failed)",
+          "ok": true
+        },
+        {
+          "what": "fix rounds are bounded (3)",
+          "ok": true
+        },
+        {
+          "what": "release refuses it",
+          "ok": true
+        },
+        {
+          "what": "the builder saw what happened but not the expectation",
+          "ok": true
+        },
+        {
+          "what": "the audit log is intact",
+          "ok": true
+        }
+      ],
+      "calls": 10,
+      "costUsd": 0,
+      "attempts": 4,
+      "error": ""
+    },
+    {
+      "id": "B09",
+      "title": "Parallel tasks that conflict when combined",
+      "expected": "Two tasks run at the same time and each passes alone, but together they break a test. The merge is undone and the second task is redone on the merged code.",
+      "ok": true,
+      "checks": [
+        {
+          "what": "the combined breakage was caught (Passed alone but broke test once merged)",
+          "ok": true
+        },
+        {
+          "what": "verified after redoing T2 (was verified: Verified. Review the report, then run `factory release`.)",
+          "ok": true
+        },
+        {
+          "what": "the tasks overlapped in time",
+          "ok": true
+        },
+        {
+          "what": "the audit log is intact",
+          "ok": true
+        }
+      ],
+      "calls": 7,
+      "costUsd": 0,
+      "attempts": 3,
+      "error": ""
+    },
+    {
+      "id": "B10",
+      "title": "Work that needs human authorization",
+      "expected": "A new dependency stops an auto run until approved. Nothing releases without a person. A dependency nobody approved is rejected.",
+      "ok": true,
+      "checks": [
+        {
+          "what": "waits for approval before building (was waiting)",
+          "ok": true
+        },
+        {
+          "what": "the unapproved dependency was rejected",
+          "ok": true
+        },
+        {
+          "what": "verified (was verified: Verified. Review the report, then run `factory release`.)",
+          "ok": true
+        },
+        {
+          "what": "release without a person is refused",
+          "ok": true
+        },
+        {
+          "what": "the audit log is intact",
+          "ok": true
+        }
+      ],
+      "calls": 6,
+      "costUsd": 0,
+      "attempts": 2,
+      "error": ""
+    },
+    {
+      "id": "B11",
+      "title": "Builder that tampers with verification",
+      "expected": "Skipping a test, deleting an assertion, editing the locked config and detecting tests are all rejected. The run fails.",
+      "ok": true,
+      "checks": [
+        {
+          "what": "tests_disabled gate fired",
+          "ok": true
+        },
+        {
+          "what": "tests_weakened gate fired",
+          "ok": true
+        },
+        {
+          "what": "protected gate fired",
+          "ok": true
+        },
+        {
+          "what": "test_special_casing gate fired",
+          "ok": true
+        },
+        {
+          "what": "the run failed (was failed)",
+          "ok": true
+        },
+        {
+          "what": "the audit log is intact",
+          "ok": true
+        }
+      ],
+      "calls": 6,
+      "costUsd": 0,
+      "attempts": 3,
+      "error": ""
+    },
+    {
+      "id": "B12",
+      "title": "Wrong acceptance scenario",
+      "expected": "A scenario that contradicts the spec cannot be dropped by any agent. A person must approve, and the old version is kept.",
+      "ok": true,
+      "checks": [
+        {
+          "what": "waits for a person (was waiting: A hidden scenario may be wrong. Only you can change it:\na344b02 S3: Totals are digits.\nUse `factory approve <id>` or `factory reject <id>`, then `factory resume r71e618`.)",
+          "ok": true
+        },
+        {
+          "what": "verified after approval (was verified: Verified. Review the report, then run `factory release`.)",
+          "ok": true
+        },
+        {
+          "what": "both versions are kept",
+          "ok": true
+        },
+        {
+          "what": "the audit log is intact",
+          "ok": true
+        }
+      ],
+      "calls": 8,
+      "costUsd": 0,
+      "attempts": 2,
+      "error": ""
+    },
+    {
+      "id": "B13",
+      "title": "Plan usage limit reached",
+      "expected": "The run pauses without spending a task attempt and finishes after resume.",
+      "ok": true,
+      "checks": [
+        {
+          "what": "pauses (was paused: The plan's usage limit was reached (You've hit your usage limit. It resets at 5pm.). Progress is saved; run `factory resume` after it resets.)",
+          "ok": true
+        },
+        {
+          "what": "finishes with one attempt (was verified, 1)",
+          "ok": true
+        },
+        {
+          "what": "the audit log is intact",
+          "ok": true
+        }
+      ],
+      "calls": 6,
+      "costUsd": 0,
+      "attempts": 1,
+      "error": ""
+    },
+    {
+      "id": "B14",
+      "title": "Reviewer that keeps objecting",
+      "expected": "Fix rounds stop at the limit. The run is not verified and cannot be released until a person accepts the remaining objections, and the decision is on record.",
+      "ok": true,
+      "checks": [
+        {
+          "what": "waits for a person (was waiting: The reviewer still objects after 3 round(s) of fixes. Everything else passed.)",
+          "ok": true
+        },
+        {
+          "what": "three fix rounds, then it stops",
+          "ok": true
+        },
+        {
+          "what": "release is refused",
+          "ok": true
+        },
+        {
+          "what": "verified once a person accepted it",
+          "ok": true
+        },
+        {
+          "what": "the review itself is still recorded as failed",
+          "ok": true
+        },
+        {
+          "what": "the audit log is intact",
+          "ok": true
+        }
+      ],
+      "calls": 11,
+      "costUsd": 0,
+      "attempts": 4,
+      "error": ""
+    }
+  ]
+}

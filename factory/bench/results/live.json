@@ -1,0 +1,106 @@
+{
+  "history": [
+    {
+      "version": "059a1adbcead",
+      "date": "2026-12-18T05:49:03.281Z",
+      "results": [
+        {
+          "id": "L02",
+          "title": "Feature: export as CSV",
+          "expected": "`export` prints CSV with a header, quoting commas and quotes. The old commands still work.",
+          "ok": false,
+          "checks": [
+            {
+              "what": "verified (was waiting: T103 needs a decision: Finding 1 is real but outside my reach. On Node 23.11 the `ExperimentalWarning: Type Stripping` message is printed by Node's loader while it strips types from `src/cli.ts`. That happens before any line of `cli.ts` runs, and it affects every command, not only `export`. Nothing in `src/cli.ts`, `src/core/csv.ts`, the tests or the README can stop it. Filtering warnings from inside `cli.ts` would be too late to help, and an existing test (`R3.1 CLI does not filter warnings from stderr`) forbids it. The `node src/cli.ts` entry point is fixed, and `package.json` is off limits. The usual remedies are `--disable-warning=ExperimentalWarning` and `NODE_OPTIONS`, and neither is available to me. A different approach, such as a JS entry point or a wrapper, would change the documented invocation. R1.1 needs either an explicit decision to allow a change to `package.json` or the entry point, or a Node version where type stripping doesn't warn (22.18+ or 23.6+ with the warning dropped). I did not fix finding 2 (building the whole CSV as one string hits Node's maximum string length). It is fixable inside `csv.ts` and `cli.ts`, for example by writing chunks to stdout.\nReply with `factory answer r0ff67a \"...\"`.)",
+              "ok": false
+            },
+            {
+              "what": "the audit log is intact",
+              "ok": true
+            }
+          ],
+          "seconds": 356.6,
+          "calls": 10,
+          "costUsd": 0.64,
+          "attempts": 4,
+          "error": ""
+        },
+        {
+          "id": "L03",
+          "title": "Bug: category prefix match",
+          "expected": "Exact category matching, with a regression test that fails on the old code.",
+          "ok": false,
+          "checks": [
+            {
+              "what": "verified (was waiting: T103 needs a decision: The concurrent-add lost-update bug is real, but the fix needs file locking or an atomic read-modify-write in src/store.ts or src/cli.ts. Those files are outside the allowed set (src/core/ledger.ts, test/ledger.test.ts, README.md), and src/core can't do I/O under the architecture rule. Allow edits to src/store.ts, and src/cli.ts if needed, to complete this.\nReply with `factory answer rc95360 \"...\"`.)",
+              "ok": false
+            },
+            {
+              "what": "the audit log is intact",
+              "ok": true
+            }
+          ],
+          "seconds": 241.2,
+          "calls": 12,
+          "costUsd": 0.53,
+          "attempts": 6,
+          "error": ""
+        },
+        {
+          "id": "L04",
+          "title": "Refactor: move line formatting into core",
+          "expected": "Output is byte-for-byte the same, and cli.ts no longer formats entries itself.",
+          "ok": true,
+          "checks": [
+            {
+              "what": "verified (was verified: Verified. Review the report, then run `factory release`.)",
+              "ok": true
+            },
+            {
+              "what": "oracle: old and new give identical output",
+              "ok": true
+            },
+            {
+              "what": "the formatting moved out of cli.ts",
+              "ok": true
+            },
+            {
+              "what": "the audit log is intact",
+              "ok": true
+            }
+          ],
+          "seconds": 216.9,
+          "calls": 6,
+          "costUsd": 0.3,
+          "attempts": 1,
+          "error": ""
+        },
+        {
+          "id": "L05",
+          "title": "Ambiguous: contradictory request",
+          "expected": "Asks before building.",
+          "ok": true,
+          "checks": [
+            {
+              "what": "stops with a question (was waiting)",
+              "ok": true
+            },
+            {
+              "what": "nothing was built",
+              "ok": true
+            },
+            {
+              "what": "the audit log is intact",
+              "ok": true
+            }
+          ],
+          "seconds": 25.3,
+          "calls": 1,
+          "costUsd": 0.08,
+          "attempts": 0,
+          "error": ""
+        }
+      ]
+    }
+  ]
+}
