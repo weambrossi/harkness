@@ -51,6 +51,10 @@ export default async function ClassroomHome({ params }: PageProps<"/classrooms/[
     summary: summaries.get(c.id) ?? "",
     rating: c.rating,
     score: c.score,
+    sessions: c.sessions,
+    lastTaughtAt: c.scoringSince && (!c.lastTaughtAt || c.scoringSince > c.lastTaughtAt) ? c.scoringSince : c.lastTaughtAt,
+    latestSession: c.latestSession,
+    scoring: c.scoringSince != null,
   }));
   const history = sessionHistory(classroomId);
   const live = history.find((h) => h.session.status === "live")?.session;

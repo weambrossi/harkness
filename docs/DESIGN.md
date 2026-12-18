@@ -8,6 +8,7 @@
 1. **Simple first, then a pop.** Neutral surfaces, thin hairlines, generous whitespace; then one or two spots of colour per screen. Never colour everywhere.
 2. **Paper underneath.** Every screen sits on a faint graph-paper grid. Content lives on plain white panels on top of it.
 3. **Colour mostly means "which classroom".** Classroom colours tell classrooms (and their concepts) apart. The same palette also supplies the small decorative pops: icon chips in the sidebar and the hero highlighter.
+   The one exception is mastery on the concept road, which is red, yellow or green.
 4. **Seasoning, not sauce.** Highlighter strokes, colour cards, icon chips and the mascot, only in the places listed below.
 5. **The class is alive. The app is calm.** Animation belongs to the students. The UI just fades.
 
@@ -151,7 +152,7 @@ Three colour cards on a new classroom (yellow, blue, pink): a marker check, one 
 The first thing on a classroom: the next concept's title and one big button, on the full classroom colour. The class peeks over its bottom edge and the files are a stack of kind icons; each opens a short menu to edit, remove or add. No sentences on the card.
 
 ### Concept road
-`components/classrooms/concept-road.tsx`. Concepts are chunky round stops on a winding road, in order. Taught stops are ticked in the classroom colour at its strength intensity, the next stop is solid ink with a student waiting beside it, the rest are numbered. The road stays narrow: stops are 72px wide, swing at most 71px either side of the centre line, and sit 90px apart with no line joining them. Nothing is locked: any stop opens its summary and a button to teach it.
+`components/classrooms/concept-road.tsx`. Concepts are chunky round stops on a winding road, in order. Stops are coloured by mastery, the display name for concept strength, each with its own icon: **Needs work** (weak) is red with a warning triangle, **Keep practicing** (okay) is yellow with a repeat arrow, **Mastered** (strong) is green with a tick. Untaught stops stay neutral and numbered. The next stop keeps its mastery colour and adds an ink ring, a "Next" pill and a student waiting beside it. These `--mastery-*` colours are used only here; Progress keeps the classroom colour. The road stays narrow: stops are 72px wide, swing at most 71px either side of the centre line, and sit 90px apart with no line joining them. Nothing is locked. Hovering shows a small card with the mastery label and concept score; clicking, tapping or pressing Enter opens the details: summary, sessions, a button to teach it and the latest session's report. While a session is being scored its concepts say "Scoring…" and keep their last colour.
 
 All other cards are plain white panels.
 
