@@ -2,24 +2,23 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
-  AlertCircle,
   Code2,
   FileText,
   Image as ImageIcon,
   Loader2,
+  Plus,
   Presentation,
   RotateCcw,
   Trash2,
-  Upload,
 } from "lucide-react";
-import type { MaterialDto } from "@/app/api/classrooms/[classroomId]/material/route";
+import type { MaterialDto } from "@/lib/server/material/dto";
 import { Button } from "@/components/ui/button";
-import { LinkInput } from "./link-input";
+import { AddMaterial } from "./add-material";
+import { ProgressLog } from "./progress-log";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { EmptyState, Panel } from "@/components/shell/page-container";
-import { ACCEPT_ATTRIBUTE, SUPPORTED_SUMMARY } from "@/lib/material/fileKinds";
 import { cn } from "@/lib/utils";
 
 const icon = { size: 16, strokeWidth: 1.5 } as const;
@@ -41,23 +40,38 @@ function statusText(m: MaterialDto): string {
   if (m.status === "uploaded" || m.status === "extracting")
     return m.kind === "image" ? "Reading your notes…" : "Extracting text…";
   if (m.status === "failed") return m.error ?? "Couldn't read this file.";
-  if (m.conceptsStatus === "running") return "Finding key concepts…";
+  if (m.conceptsStatus === "running") return "Reading it and picking out what matters…";
   if (m.conceptsStatus === "failed") return m.conceptsError ?? "Couldn't pull concepts from this file.";
+  if (m.progress) return "Writing the outline…";
+  if (m.topicCount) return `${m.subject} · ${m.topicCount} topic${m.topicCount === 1 ? "" : "s"}`;
   return `${m.charCount.toLocaleString()} characters`;
 }
 
 const busy = (m: MaterialDto) =>
+  m.progress != null ||
   m.status === "uploaded" || m.status === "extracting" || m.conceptsStatus === "running" || (m.status === "extracted" && m.conceptsStatus === "pending");
 
-export function MaterialManager({ classroomId, initial }: { classroomId: string; initial: MaterialDto[] }) {
+export function MaterialManager({
+  classroomId,
+  initial,
+  setupVisible,
+}: {
+  classroomId: string;
+  initial: MaterialDto[];
+  /** The setup cards are showing above, with their own "Add learning material". */
+  setupVisible: boolean;
+}) {
   const router = useRouter();
   const [materials, setMaterials] = useState(initial);
-  const [uploading, setUploading] = useState(false);
-  const [rejected, setRejected] = useState<{ filename: string; error: string }[]>([]);
-  const [dragOver, setDragOver] = useState(false);
+  // Pick up material added from the dialog (a refresh sends a new list).
+  const [lastInitial, setLastInitial] = useState(initial);
+  if (initial !== lastInitial) {
+    setLastInitial(initial);
+    setMaterials(initial);
+  }
+  const [adding, setAdding] = useState(false);
   const [toDelete, setToDelete] = useState<MaterialDto | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
   const base = `/api/classrooms/${classroomId}/material`;
 
   const reload = useCallback(async () => {
@@ -72,36 +86,6 @@ export function MaterialManager({ classroomId, initial }: { classroomId: string;
     const t = setInterval(reload, 1000);
     return () => clearInterval(t);
   }, [anyBusy, reload]);
-
-  async function upload(files: FileList | File[]) {
-    if (!files.length) return;
-    setUploading(true);
-    setRejected([]);
-    const form = new FormData();
-    for (const f of Array.from(files)) form.append("file", f);
-    try {
-      const res = await fetch(base, { method: "POST", body: form });
-      const body = await res.json();
-      setRejected(body.rejected ?? (body.error ? [{ filename: "", error: body.error }] : []));
-      await reload();
-      router.refresh();
-    } finally {
-      setUploading(false);
-      if (inputRef.current) inputRef.current.value = "";
-    }
-  }
-
-  async function importLink(url: string): Promise<string | undefined> {
-    const res = await fetch(`${base}/link`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ url }),
-    }).catch(() => null);
-    if (!res) return "Couldn't reach Harkness. Check it's still running and try again.";
-    if (!res.ok) return ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Couldn't import that link.";
-    await reload();
-    router.refresh();
-  }
 
   async function retry(id: string) {
     await fetch(`${base}/${id}`, { method: "POST" });
@@ -120,115 +104,82 @@ export function MaterialManager({ classroomId, initial }: { classroomId: string;
 
   return (
     <div className="flex flex-col gap-6">
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragOver(true);
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragOver(false);
-          upload(e.dataTransfer.files);
-        }}
-        className={cn(
-          "flex flex-col items-center gap-3 rounded-lg border border-dashed bg-panel px-6 py-10 text-center transition-colors duration-150",
-          dragOver ? "border-focus bg-panel-hover" : "border-line",
-        )}
-      >
-        <Upload size={20} strokeWidth={1.5} className="text-ink-muted" />
-        <p className="text-body">
-          Drop files here, or{" "}
-          <button type="button" className="hl hl-swipe font-medium" onClick={() => inputRef.current?.click()}>
-            choose files
-          </button>
-        </p>
-        <p className="text-small text-ink-muted">{SUPPORTED_SUMMARY}. Up to 25 MB each.</p>
-        <input
-          ref={inputRef}
-          type="file"
-          multiple
-          accept={ACCEPT_ATTRIBUTE}
-          className="sr-only"
-          aria-label="Upload material"
-          onChange={(e) => e.target.files && upload(e.target.files)}
-        />
-        {uploading && (
-          <p className="flex items-center gap-2 text-small text-ink-muted">
-            <Loader2 size={14} className="animate-spin" /> Uploading…
-          </p>
-        )}
-      </div>
-
-      <LinkInput onAdd={importLink} label="Or add from a link" />
-
-      {rejected.length > 0 && (
-        <ul className="flex flex-col gap-1" role="alert">
-          {rejected.map((r, i) => (
-            <li key={i} className="flex items-start gap-2 text-small text-danger">
-              <AlertCircle size={14} strokeWidth={1.5} className="mt-[3px] shrink-0" />
-              <span>
-                {r.filename && <strong className="font-medium">{r.filename}: </strong>}
-                {r.error}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-
       {materials.length === 0 ? (
-        <Panel>
-          <EmptyState title="No material yet">
-            Add the notes, slides, readings, or code you want to learn. Harkness reads them and pulls out the
-            key concepts to teach.
-          </EmptyState>
-        </Panel>
-      ) : (
-        <Panel className="divide-y divide-line">
-          {materials.map((m) => (
-            <div key={m.id} className="flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-panel-hover">
-              <span className="text-ink-muted">
-                <KindIcon kind={m.kind} />
-              </span>
-              <div className="min-w-0 flex-1">
-                {m.status === "extracted" ? (
-                  <Link
-                    href={`/classrooms/${classroomId}/material/${m.id}`}
-                    className="block truncate font-medium hover:underline"
-                  >
-                    {m.filename}
-                  </Link>
-                ) : (
-                  <span className="block truncate font-medium">{m.filename}</span>
-                )}
-                <p
-                  className={cn(
-                    "flex items-center gap-1.5 text-small",
-                    m.status === "failed" || m.conceptsStatus === "failed" ? "text-danger" : "text-ink-muted",
-                  )}
-                >
-                  {busy(m) && <Loader2 size={12} className="animate-spin" />}
-                  {statusText(m)}
-                </p>
-              </div>
-              <span className="text-small text-ink-faint">{formatSize(m.sizeBytes)}</span>
-              {(m.status === "failed" || m.conceptsStatus === "failed") && (
-                <Button variant="text" size="sm" onClick={() => retry(m.id)}>
-                  <RotateCcw size={14} strokeWidth={1.5} /> Retry
+        setupVisible ? (
+          // The setup card above is the way to add; don't ask twice.
+          <p className="py-6 text-center text-body text-ink-muted">Nothing here yet. Files and links you add will show up here.</p>
+        ) : (
+          <Panel>
+            <EmptyState
+              title="What are you teaching?"
+              action={
+                <Button variant="primary" size="lg" onClick={() => setAdding(true)}>
+                  <Plus size={18} aria-hidden /> Add learning material
                 </Button>
-              )}
-              <button
-                type="button"
-                onClick={() => setToDelete(m)}
-                aria-label={`Delete ${m.filename}`}
-                className="rounded-md p-1.5 text-ink-muted hover:bg-panel hover:text-ink"
-              >
-                <Trash2 size={14} strokeWidth={1.5} />
-              </button>
-            </div>
-          ))}
-        </Panel>
+              }
+            >
+              Add your notes, slides or readings. Your students read them and come to class with questions.
+            </EmptyState>
+          </Panel>
+        )
+      ) : (
+        <>
+          <div className="flex justify-end">
+            <Button variant="primary" onClick={() => setAdding(true)}>
+              <Plus size={16} aria-hidden /> Add more
+            </Button>
+          </div>
+          <Panel className="divide-y divide-line">
+            {materials.map((m) => (
+              <div key={m.id}>
+                <div className="flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-panel-hover">
+                  <span className="text-ink-muted">
+                    <KindIcon kind={m.kind} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    {m.status === "extracted" ? (
+                      <Link
+                        href={`/classrooms/${classroomId}/material/${m.id}`}
+                        className="block truncate font-medium hover:underline"
+                      >
+                        {m.filename}
+                      </Link>
+                    ) : (
+                      <span className="block truncate font-medium">{m.filename}</span>
+                    )}
+                    <p
+                      className={cn(
+                        "flex items-center gap-1.5 text-small",
+                        m.status === "failed" || m.conceptsStatus === "failed" ? "text-danger" : "text-ink-muted",
+                      )}
+                    >
+                      {busy(m) && <Loader2 size={12} className="animate-spin" />}
+                      {statusText(m)}
+                    </p>
+                  </div>
+                  <span className="text-small text-ink-faint">{formatSize(m.sizeBytes)}</span>
+                  {(m.status === "failed" || m.conceptsStatus === "failed") && (
+                    <Button variant="text" size="sm" onClick={() => retry(m.id)}>
+                      <RotateCcw size={14} strokeWidth={1.5} /> Retry
+                    </Button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setToDelete(m)}
+                    aria-label={`Delete ${m.filename}`}
+                    className="rounded-md p-1.5 text-ink-muted hover:bg-panel hover:text-ink"
+                  >
+                    <Trash2 size={14} strokeWidth={1.5} />
+                  </button>
+                </div>
+                {m.progress && <ProgressLog lines={m.progress} className="mx-4 mb-4 sm:ml-11" />}
+              </div>
+            ))}
+          </Panel>
+        </>
       )}
+
+      <AddMaterial classroomId={classroomId} open={adding} onClose={() => setAdding(false)} />
 
       <ConfirmDialog
         open={toDelete != null}

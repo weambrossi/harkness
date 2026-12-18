@@ -1,4 +1,4 @@
-import { listPresets, listSavedStudents, listStudents } from "@/lib/server/students";
+import { listPresets, listSavedStudents, listStudents, toPickView } from "@/lib/server/students";
 import { briefStatuses, ensureBriefs } from "@/lib/server/briefs";
 import { background, isQueued } from "@/lib/server/queue";
 import { StudentsManager } from "@/components/students/students-manager";
@@ -38,8 +38,8 @@ export default async function StudentsPage({
           };
         })(),
       }))}
-      presets={listPresets().map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, persona: p.persona, knowledgeLevel: p.knowledgeLevel, personaNotes: p.personaNotes }))}
-      saved={listSavedStudents().map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, persona: p.persona, knowledgeLevel: p.knowledgeLevel, personaNotes: p.personaNotes }))}
+      presets={listPresets().map(toPickView)}
+      saved={listSavedStudents().map(toPickView)}
       debug={debug === "1"}
     />
   );

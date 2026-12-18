@@ -1,5 +1,5 @@
 import "server-only";
-import { generateText, Output, type LanguageModel, type ModelMessage } from "ai";
+import { generateText, Output, streamText, type DeepPartial, type LanguageModel, type ModelMessage } from "ai";
 import type { z } from "zod";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,6 +10,8 @@ import { mockFor } from "./mocks";
 
 export type AiJobName =
   | "ping"
+  | "structureMaterial"
+  | "summariseFile"
   | "extractConcepts"
   | "mergeConcepts"
   | "writeStudentBrief"
@@ -29,6 +31,8 @@ export type RunJobOptions<S extends z.ZodType> = {
   messages?: ModelMessage[];
   timeoutMs?: number;
   temperature?: number;
+  /** Stream the answer: called with everything written so far, unvalidated. */
+  onPartial?: (partial: DeepPartial<z.infer<S>>) => void;
   /** Test hook: use this model instead of OpenRouter. */
   model?: LanguageModel;
 };
@@ -81,6 +85,7 @@ export async function runJob<S extends z.ZodType>(opts: RunJobOptions<S>): Promi
         .map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content)))
         .join("\n");
     const output = opts.schema.parse(mockFor(opts.job, { prompt: promptText }));
+    opts.onPartial?.(output as DeepPartial<z.infer<S>>);
     return { output, model: "mock", latencyMs: 0 };
   }
 
@@ -88,7 +93,7 @@ export async function runJob<S extends z.ZodType>(opts: RunJobOptions<S>): Promi
   const model = opts.model ?? openRouterModel(modelId);
 
   try {
-    const result = await generateText({
+    const request = {
       model,
       instructions: opts.instructions,
       ...(opts.messages ? { messages: opts.messages } : { prompt: opts.prompt ?? "" }),
@@ -96,7 +101,8 @@ export async function runJob<S extends z.ZodType>(opts: RunJobOptions<S>): Promi
       temperature: opts.temperature,
       timeout: opts.timeoutMs,
       maxRetries: 1,
-    });
+    };
+    const result = opts.onPartial ? await streamJob(request, opts.onPartial) : await generateText(request);
 
     const latencyMs = Date.now() - started;
     const usage = result.usage;
@@ -120,8 +126,21 @@ export async function runJob<S extends z.ZodType>(opts: RunJobOptions<S>): Promi
   } catch (error) {
     const latencyMs = Date.now() - started;
     const kind = classify(error);
-    logCall({ job: opts.job, tier: opts.tier, model: modelId, latencyMs, ok: false, error: kind });
+    logCall({ job: opts.job, tier: opts.tier, model: modelId, latencyMs, ok: false, error: kind, detail: String(error).slice(0, 300) });
     throw new AiJobError(opts.job, kind, `AI job "${opts.job}" failed (${kind})`, { cause: error });
+  }
+}
+
+/** Same result as generateText, reporting the partial output as it arrives. */
+async function streamJob<T>(request: Parameters<typeof streamText>[0], onPartial: (partial: T) => void) {
+  // Stream errors surface here, not as exceptions.
+  let failure: unknown;
+  const stream = streamText({ ...request, onError: ({ error }) => void (failure ??= error) });
+  try {
+    for await (const partial of stream.partialOutputStream) onPartial(partial as T);
+    return { output: await stream.output, usage: await stream.usage };
+  } catch (error) {
+    throw failure ?? error;
   }
 }
 

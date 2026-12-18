@@ -52,3 +52,6 @@ next-env.d.ts
 
 # eval run outputs
 /scripts/eval/out/
+
+# course corpus for the fysm branch (copyrighted texts; keep local)
+/course-data/

@@ -14,6 +14,16 @@ const settingsOf = (row: StudentSettings): StudentSettings => ({
   voiceId: row.voiceId,
 });
 
+/** What the student picker shows for a preset or saved student. */
+export const toPickView = (row: StudentSettings & { id: string }) => ({
+  id: row.id,
+  name: row.name,
+  avatar: row.avatar,
+  persona: row.persona,
+  knowledgeLevel: row.knowledgeLevel,
+  personaNotes: row.personaNotes,
+});
+
 export function listPresets(db: Db = getDb()) {
   return db.select().from(presets).orderBy(asc(presets.id)).all();
 }

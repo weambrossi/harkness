@@ -20,16 +20,22 @@ export function SessionSetup({
   color,
   concepts,
   studentCount,
+  startAt,
 }: {
   classroomId: string;
   color: string;
   concepts: { id: string; title: string; subtopicCount: number }[];
   studentCount: number;
+  /** Concept picked on the road: only it starts ticked, and suggestions run from it. */
+  startAt?: string;
 }) {
   const [mode, setMode] = useState<Mode>("guided");
   const [timer, setTimer] = useState<(typeof TIMERS)[number]>(5);
   const [energy, setEnergy] = useState<ClassEnergy>(DEFAULT_ENERGY);
-  const [selected, setSelected] = useState<string[]>(() => concepts.slice(0, suggestConceptCount(5, concepts.length)).map((c) => c.id));
+  const from = Math.max(0, concepts.findIndex((c) => c.id === startAt));
+  const [selected, setSelected] = useState<string[]>(() =>
+    concepts.slice(from, from + (startAt ? 1 : suggestConceptCount(5, concepts.length))).map((c) => c.id),
+  );
   const [outline, setOutline] = useState("");
   const [showOutline, setShowOutline] = useState(false);
   const [error, setError] = useState<string>();
@@ -146,7 +152,7 @@ export function SessionSetup({
               <button
                 type="button"
                 className="hl hl-swipe font-medium text-ink"
-                onClick={() => setSelected(concepts.slice(0, suggestion).map((c) => c.id))}
+                onClick={() => setSelected(concepts.slice(from, from + suggestion).map((c) => c.id))}
               >
                 Use suggestion
               </button>

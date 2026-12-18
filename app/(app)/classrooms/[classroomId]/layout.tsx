@@ -3,11 +3,10 @@ import { notFound } from "next/navigation";
 import { getClassroom } from "@/lib/server/classrooms";
 import { colorHex, needsLightInk } from "@/lib/palette";
 import { ClassroomHeader } from "@/components/classrooms/classroom-header";
-import { ClassroomTabs } from "@/components/classrooms/tabs";
 import { SetupChecklist } from "@/components/classrooms/setup-checklist";
 import { setupHiddenCookie, setupSteps } from "@/lib/classrooms/setup";
 import { listMaterials } from "@/lib/server/material/service";
-import { listStudents } from "@/lib/server/students";
+import { listPresets, listSavedStudents, listStudents, toPickView } from "@/lib/server/students";
 
 export default async function ClassroomLayout({ children, params }: LayoutProps<"/classrooms/[classroomId]">) {
   const { classroomId } = await params;
@@ -30,10 +29,16 @@ export default async function ClassroomLayout({ children, params }: LayoutProps<
         } as React.CSSProperties
       }
     >
-      <div className="mx-auto w-full max-w-[960px] px-5 pt-7 sm:px-8 sm:pt-12">
+      <div className="mx-auto w-full max-w-[960px] px-5 pt-7 sm:px-8 sm:pt-10">
         <ClassroomHeader id={classroom.id} name={classroom.name} />
-        {showSetup && steps && <SetupChecklist classroomId={classroom.id} steps={steps} />}
-        <ClassroomTabs classroomId={classroom.id} />
+        {showSetup && steps && (
+          <SetupChecklist
+            classroomId={classroom.id}
+            steps={steps}
+            presets={listPresets().map(toPickView)}
+            saved={listSavedStudents().map(toPickView)}
+          />
+        )}
       </div>
       <div className="mx-auto w-full max-w-[960px] px-5 pb-16 pt-6 sm:px-8 sm:pt-8">{children}</div>
     </div>

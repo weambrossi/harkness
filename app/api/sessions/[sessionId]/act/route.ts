@@ -7,6 +7,7 @@ const ActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("answer"), questionId: z.string(), text: z.string().min(1).max(8000), input: z.enum(["text", "voice"]) }),
   z.object({ type: z.literal("call_on"), questionId: z.string(), via: z.enum(["click", "voice"]) }),
   z.object({ type: z.literal("expire"), questionId: z.string() }),
+  z.object({ type: z.literal("defer"), questionId: z.string() }),
   z.object({ type: z.literal("concept"), index: z.number().int() }),
   z.object({ type: z.literal("tick") }),
   z.object({ type: z.literal("end") }),

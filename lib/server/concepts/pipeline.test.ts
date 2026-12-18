@@ -3,7 +3,9 @@ import { createDb } from "@/lib/server/db";
 import { createClassroom } from "@/lib/server/classrooms";
 import { materials } from "@/db/schema";
 import { writeChunks } from "@/lib/server/material/service";
-import { fitToBudget, refreshConcepts } from "./pipeline";
+import { refreshConcepts } from "./pipeline";
+import { agentExcerpts } from "@/lib/server/material/notes";
+import { getMaterial, listChunks } from "@/lib/server/material/service";
 import { deleteConcept, listConcepts, moveConcept, updateConcept, existingForMerge } from "./queries";
 
 function addMaterial(db: ReturnType<typeof createDb>, classroomId: string, name: string, texts: string[]) {
@@ -20,13 +22,19 @@ describe("refreshConcepts (mock model)", () => {
   it("first run extracts concepts with sources; a later upload merges without losing edits", async () => {
     const db = createDb(":memory:");
     const c = createClassroom({ name: "Databases", color: "blue" }, db);
-    addMaterial(db, c.id, "one.pdf", ["Primary keys", "Foreign keys", "Joins", "Indexes", "Normal forms"]);
+    const one = addMaterial(db, c.id, "one.pdf", ["Primary keys", "Foreign keys", "Joins", "Indexes", "Normal forms"]);
 
     await refreshConcepts(c.id, db);
     const first = listConcepts(c.id, db);
     expect(first.length).toBeGreaterThanOrEqual(5);
     expect(first.every((k) => k.subtopics.length >= 1)).toBe(true);
     expect(first.every((k) => k.sourceChunkIds.length >= 1)).toBe(true);
+
+    // The file is stored as structured notes, and agents read those instead of the raw text.
+    const notes = getMaterial(one.id, db)!.notes!;
+    expect(notes.topics.every((t) => t.sources.length > 0 && t.sources.every((id) => !/^c\d+$/.test(id)))).toBe(true);
+    const [excerpt] = agentExcerpts([notes.topics[0].sources[0]], db);
+    expect(JSON.parse(excerpt.text)).toMatchObject({ topic: notes.topics[0].title, from: "p. 1" });
 
     // Teacher edits: rename, delete, reorder.
     updateConcept(c.id, first[0].id, { title: "My renamed concept" }, db);
@@ -46,13 +54,17 @@ describe("refreshConcepts (mock model)", () => {
   });
 });
 
-describe("fitToBudget", () => {
-  it("keeps everything under budget and samples evenly over it", () => {
-    const chunks = Array.from({ length: 100 }, (_, i) => ({ i, tokenEstimate: 100 }));
-    expect(fitToBudget(chunks, 100_000)).toHaveLength(100);
-    const sampled = fitToBudget(chunks, 2_500);
-    expect(sampled.length).toBeGreaterThanOrEqual(24);
-    expect(sampled.length).toBeLessThanOrEqual(26);
-    expect(sampled.at(-1)!.i).toBeGreaterThan(90);
+describe("long files", () => {
+  it("reads every part of a file too long for one call", async () => {
+    const db = createDb(":memory:");
+    const c = createClassroom({ name: "Long", color: "blue" }, db);
+    // ~300k tokens: far past one part, and past what used to be read at all.
+    const m = addMaterial(db, c.id, "book.pdf", Array.from({ length: 800 }, (_, i) => `Page ${i} `.padEnd(1500, "x")));
+    await refreshConcepts(c.id, db);
+
+    const saved = getMaterial(m.id, db)!;
+    expect(saved.conceptsStatus).toBe("done");
+    expect(saved.notes!.overview).toBe("Mock overview of every part.");
+    expect(saved.notes!.topics.flatMap((t) => t.sources)).toEqual(listChunks(m.id, db).map((k) => k.id));
   });
 });

@@ -14,7 +14,7 @@ export default defineConfig({
     // Component tests opt in with `// @vitest-environment jsdom`.
     environment: "node",
     include: ["**/*.test.{ts,tsx}"],
-    exclude: ["node_modules", ".next", "data"],
+    exclude: ["**/node_modules/**", ".next", "data", ".claude"],
     env: { AI_MOCK: "1" },
   },
 });

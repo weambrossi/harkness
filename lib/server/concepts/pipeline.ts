@@ -1,6 +1,7 @@
 import "server-only";
+import type { z } from "zod";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { materialChunks, materials } from "@/db/schema";
+import { materialChunks, materials, type Material } from "@/db/schema";
 import { getDb, type Db } from "@/lib/server/db";
 import { getClassroom } from "@/lib/server/classrooms";
 import { runJob, AiJobError } from "@/lib/server/ai/run";
@@ -11,49 +12,44 @@ import {
   MergeConceptsSchema,
   extractPrompt,
   mergePrompt,
-  type PromptChunk,
+  type PromptMaterial,
 } from "@/lib/server/ai/prompts/concepts";
 import { planFirstRun, planMerge } from "@/lib/concepts/merge";
 import { applyMergePlan, countAllConcepts, existingForMerge } from "./queries";
 import { MissingEnvError } from "@/lib/server/env";
+import { estimateTokens } from "@/lib/material/chunk";
+import { agentTopic } from "@/lib/material/notes";
+import { ensureNotes, structureMaterial } from "@/lib/server/material/notes";
+import { endProgress, logProgress, progressOf, startProgress } from "@/lib/server/material/progress";
 import { background, isQueued, serialize } from "@/lib/server/queue";
 
-/** Token budget for one concept call; larger material is processed per file. */
+/** Files are grouped up to this much JSON per concept call. */
 export const CONCEPT_BUDGET_TOKENS = 120_000;
+/** Past this, a file is sent as its topics' gist (title, summary, key points) instead of every fact. */
+const FULL_DETAIL_TOKENS = 40_000;
 
-/** Evenly sample chunks so a single huge file fits the budget. */
-export function fitToBudget<T extends { tokenEstimate: number }>(chunks: T[], budget: number): T[] {
-  const total = chunks.reduce((n, c) => n + c.tokenEstimate, 0);
-  if (total <= budget) return chunks;
-  const keepRatio = budget / total;
-  const out: T[] = [];
-  let acc = 0;
-  chunks.forEach((c, i) => {
-    acc += keepRatio;
-    if (acc >= 1 || i === 0) {
-      out.push(c);
-      acc -= 1;
-    }
-  });
-  return out;
-}
-
-function chunksFor(materialIds: string[], db: Db) {
-  if (!materialIds.length) return [];
-  return db
-    .select({
-      id: materialChunks.id,
-      materialId: materialChunks.materialId,
-      locator: materialChunks.locator,
-      text: materialChunks.text,
-      tokenEstimate: materialChunks.tokenEstimate,
-      materialName: materials.filename,
-    })
-    .from(materialChunks)
-    .innerJoin(materials, eq(materials.id, materialChunks.materialId))
-    .where(inArray(materialChunks.materialId, materialIds))
-    .orderBy(asc(materials.createdAt), asc(materialChunks.ordinal))
-    .all();
+/** A file's structured notes, as the concept jobs read them. */
+function promptMaterial(m: Material, refs: Map<string, string[]>, db: Db): { file: PromptMaterial; tokens: number } {
+  const locators = new Map(
+    db.select({ id: materialChunks.id, l: materialChunks.locator }).from(materialChunks).where(eq(materialChunks.materialId, m.id)).all().map((c) => [c.id, c.l]),
+  );
+  const full: PromptMaterial = {
+    file: m.filename,
+    subject: m.notes?.subject ?? m.filename,
+    topics: (m.notes?.topics ?? []).map((t) => {
+      const id = `t${refs.size + 1}`;
+      refs.set(id, t.sources);
+      return { id, ...agentTopic(t, t.sources.flatMap((c) => locators.get(c) ?? [])) };
+    }),
+  };
+  const size = (f: PromptMaterial) => estimateTokens(JSON.stringify(f));
+  if (size(full) <= FULL_DETAIL_TOKENS) return { file: full, tokens: size(full) };
+  // A very long file: every topic still counts, but only its gist is needed to choose concepts.
+  const gist: PromptMaterial = {
+    ...full,
+    topics: full.topics.map(({ id, topic, from, summary, keyPoints }) => ({ id, topic, from, summary, keyPoints })),
+  };
+  return { file: gist, tokens: size(gist) };
 }
 
 function setStatus(ids: string[], status: "pending" | "running" | "done" | "failed", error: string | null, db: Db) {
@@ -85,28 +81,53 @@ export async function refreshConcepts(classroomId: string, db: Db = getDb()): Pr
     .filter((m) => m.conceptsStatus !== "done");
   if (!pending.length) return;
 
-  // Batch materials into groups that fit the budget (one big file = its own group).
-  const groups: string[][] = [];
-  let group: string[] = [];
-  let groupTokens = 0;
+  // Step 1: read each file into structured notes. One bad file doesn't stop the rest.
+  const ready: Material[] = [];
+  setStatus(pending.map((m) => m.id), "running", null, db);
+  for (const m of pending) if (!progressOf(m.id)) startProgress(m.id);
   for (const m of pending) {
-    const tokens = Math.ceil(m.charCount / 4);
-    if (group.length && groupTokens + tokens > CONCEPT_BUDGET_TOKENS) {
-      groups.push(group);
-      group = [];
+    try {
+      ready.push({ ...m, notes: m.notes ?? (await structureMaterial(m, db)) });
+    } catch (error) {
+      console.error("[structureMaterial]", error);
+      setStatus([m.id], "failed", errorMessage(error), db);
+      endProgress(m.id);
+    }
+  }
+
+  // Step 2: turn the notes into the classroom's concept list, in groups that fit the budget.
+  const groups: { id: string; file: PromptMaterial }[][] = [];
+  // Topic ref (t1, t2, …) → the chunks it came from.
+  const refs = new Map<string, string[]>();
+  let groupTokens = Infinity;
+  for (const m of ready) {
+    const { file, tokens } = promptMaterial(m, refs, db);
+    if (groupTokens + tokens > CONCEPT_BUDGET_TOKENS) {
+      groups.push([]);
       groupTokens = 0;
     }
-    group.push(m.id);
+    groups.at(-1)!.push({ id: m.id, file });
     groupTokens += tokens;
   }
-  if (group.length) groups.push(group);
 
-  for (const ids of groups) {
-    setStatus(ids, "running", null, db);
+  const chunksOf = (topicIds: string[]) => topicIds.flatMap((id) => refs.get(id) ?? []);
+  const cited = (c: z.infer<typeof ExtractConceptsSchema>["concepts"][number]) => ({
+    ...c,
+    sourceChunkIds: chunksOf(c.topicIds),
+    subtopics: c.subtopics.map((s) => ({ ...s, sourceChunkIds: chunksOf(s.topicIds) })),
+  });
+
+  for (const group of groups) {
+    const ids = group.map((m) => m.id);
+    const log = (titles: (string | undefined)[], done: boolean) => {
+      for (const id of ids) {
+        logProgress(id, { key: "concepts", text: "Choosing what you’ll teach", detail: titles.filter(Boolean).join(" · "), done });
+      }
+    };
+    log([], false);
     try {
-      const rows = fitToBudget(chunksFor(ids, db), CONCEPT_BUDGET_TOKENS);
-      const chunks: PromptChunk[] = rows.map((r) => ({ id: r.id, materialName: r.materialName, locator: r.locator, text: r.text }));
-      const valid = new Set(rows.map((r) => r.id));
+      const files = group.map((m) => m.file);
+      const valid = new Set([...refs.values()].flat());
 
       if (countAllConcepts(classroomId, db) === 0) {
         const { output } = await runJob({
@@ -114,10 +135,11 @@ export async function refreshConcepts(classroomId: string, db: Db = getDb()): Pr
           tier: "strong",
           schema: ExtractConceptsSchema,
           instructions: EXTRACT_INSTRUCTIONS,
-          prompt: extractPrompt(classroom.name, chunks),
+          prompt: extractPrompt(classroom.name, files),
           timeoutMs: 180_000,
+          onPartial: (p) => log((p.concepts ?? []).map((c) => (c?.summary ? c.title : undefined)), false),
         });
-        applyMergePlan(classroomId, planFirstRun(output.concepts, valid), { markNew: false }, db);
+        applyMergePlan(classroomId, planFirstRun(output.concepts.map(cited), valid), { markNew: false }, db);
       } else {
         const existing = existingForMerge(classroomId, db);
         const { output } = await runJob({
@@ -125,15 +147,26 @@ export async function refreshConcepts(classroomId: string, db: Db = getDb()): Pr
           tier: "strong",
           schema: MergeConceptsSchema,
           instructions: MERGE_INSTRUCTIONS,
-          prompt: mergePrompt(classroom.name, existing, chunks),
+          prompt: mergePrompt(classroom.name, existing, files),
           timeoutMs: 180_000,
+          onPartial: (p) => log((p.newConcepts ?? []).map((c) => (c?.summary ? c.title : undefined)), false),
         });
-        applyMergePlan(classroomId, planMerge(existing, output, valid), { markNew: true }, db);
+        applyMergePlan(classroomId, planMerge(
+          existing,
+          {
+            newConcepts: output.newConcepts.map(cited),
+            newSubtopics: output.newSubtopics.map((s) => ({ ...s, sourceChunkIds: chunksOf(s.topicIds) })),
+            extraSources: output.extraSources.map((s) => ({ ...s, chunkIds: chunksOf(s.topicIds) })),
+          },
+          valid,
+        ), { markNew: true }, db);
       }
       setStatus(ids, "done", null, db);
     } catch (error) {
       console.error("[refreshConcepts]", error);
       setStatus(ids, "failed", errorMessage(error), db);
+    } finally {
+      ids.forEach(endProgress);
     }
   }
 }
@@ -145,6 +178,7 @@ export async function refreshConcepts(classroomId: string, db: Db = getDb()): Pr
 export function ensureConceptsQueued(classroomId: string, db: Db = getDb()) {
   const key = `concepts:${classroomId}`;
   if (isQueued(key)) return;
+  ensureNotes(classroomId, {}, db);
   const stuck = db
     .select({ id: materials.id, s: materials.conceptsStatus })
     .from(materials)

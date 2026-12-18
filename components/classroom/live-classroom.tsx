@@ -168,6 +168,13 @@ export function LiveClassroom({
   const dialogueStart = voiceForThis ? voice.startedAt : calledOn?.calledOnAt ?? null;
   const answering = Boolean(calledOn && draft.trim());
 
+  function submitDraft() {
+    // An answer cuts the student off now, not once the server has judged it.
+    if (calledOn && draft.trim()) stopVoice();
+    send(draft, "text");
+    setDraft("");
+  }
+
   function toggleSound() {
     const next = !soundOn;
     setSoundOn(next);
@@ -285,7 +292,7 @@ export function LiveClassroom({
             </div>
           )}
 
-          {speech.on ? (
+          {speech.on || speech.status === "transcribing" ? (
             <p className="mb-2 flex items-center gap-2 px-1 text-small text-ink-muted">
               <span
                 aria-hidden
@@ -305,8 +312,7 @@ export function LiveClassroom({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              send(draft, "text");
-              setDraft("");
+              submitDraft();
             }}
             className="flex items-end gap-2 rounded-lg border border-line bg-panel p-2 shadow-pop"
           >
@@ -336,8 +342,7 @@ export function LiveClassroom({
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
-                  send(draft, "text");
-                  setDraft("");
+                  submitDraft();
                 }
               }}
               rows={1}

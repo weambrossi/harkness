@@ -1,40 +1,15 @@
 import { getClassroom } from "@/lib/server/classrooms";
+import { toMaterialDto, type MaterialDto } from "@/lib/server/material/dto";
 import { createMaterial, listMaterials } from "@/lib/server/material/service";
 import { ingestInBackground } from "@/lib/server/material/ingest";
 import { ensureConceptsQueued } from "@/lib/server/concepts/pipeline";
 import { kindFor, MAX_UPLOAD_BYTES, SUPPORTED_SUMMARY } from "@/lib/material/fileKinds";
 
-export type MaterialDto = {
-  id: string;
-  filename: string;
-  kind: string;
-  status: "uploaded" | "extracting" | "extracted" | "failed";
-  error: string | null;
-  conceptsStatus: "pending" | "running" | "done" | "failed";
-  conceptsError: string | null;
-  sizeBytes: number;
-  charCount: number;
-};
-
-function toDto(m: ReturnType<typeof listMaterials>[number]): MaterialDto {
-  return {
-    id: m.id,
-    filename: m.filename,
-    kind: m.kind,
-    status: m.status,
-    error: m.error,
-    conceptsStatus: m.conceptsStatus,
-    conceptsError: m.conceptsError,
-    sizeBytes: m.sizeBytes,
-    charCount: m.charCount,
-  };
-}
-
 export async function GET(_req: Request, ctx: RouteContext<"/api/classrooms/[classroomId]/material">) {
   const { classroomId } = await ctx.params;
   if (!getClassroom(classroomId)) return Response.json({ error: "Classroom not found" }, { status: 404 });
   ensureConceptsQueued(classroomId);
-  return Response.json({ materials: listMaterials(classroomId).map(toDto) });
+  return Response.json({ materials: listMaterials(classroomId).map(toMaterialDto) });
 }
 
 export async function POST(req: Request, ctx: RouteContext<"/api/classrooms/[classroomId]/material">) {
@@ -70,7 +45,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/classrooms/[cla
       bytes: new Uint8Array(await file.arrayBuffer()),
     });
     ingestInBackground(material.id, classroomId);
-    created.push(toDto(material));
+    created.push(toMaterialDto(material));
   }
 
   return Response.json({ created, rejected }, { status: created.length ? 201 : 400 });

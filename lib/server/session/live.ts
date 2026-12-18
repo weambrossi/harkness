@@ -6,6 +6,7 @@ import { getDb, type Db } from "@/lib/server/db";
 import { getClassroom } from "@/lib/server/classrooms";
 import { runJob } from "@/lib/server/ai/run";
 import { CLASS_REVIEW_INSTRUCTIONS, ClassReviewSchema, JUDGE_INSTRUCTIONS, JudgeAnswerSchema, classReviewPrompt, judgePrompt } from "@/lib/server/ai/prompts/live";
+import { agentExcerpts } from "@/lib/server/material/notes";
 import { serialize } from "@/lib/server/queue";
 import {
   askedCountByStudent,
@@ -152,13 +153,12 @@ function sessionChunks(bundle: SessionBundle, db: Db): ExcerptCandidate[] {
     ? db.select().from(conceptSources).where(inArray(conceptSources.conceptId, conceptIds)).all()
     : [];
   const chunkIds = [...new Set(sources.map((s) => s.chunkId))];
-  const rows = chunkIds.length
-    ? db.select({ id: materialChunks.id, text: materialChunks.text }).from(materialChunks).where(inArray(materialChunks.id, chunkIds)).all()
-    : db.select({ id: materialChunks.id, text: materialChunks.text }).from(materialChunks).where(eq(materialChunks.classroomId, bundle.session.classroomId)).all();
-  const chunks = rows.map((r) => ({
-    id: r.id,
-    text: r.text,
-    conceptIds: [...new Set(sources.filter((s) => s.chunkId === r.id).map((s) => s.conceptId))],
+  const all = () =>
+    db.select({ id: materialChunks.id }).from(materialChunks).where(eq(materialChunks.classroomId, bundle.session.classroomId)).all().map((r) => r.id);
+  const chunks = agentExcerpts(chunkIds.length ? chunkIds : all(), db).map((e) => ({
+    id: e.id,
+    text: e.text,
+    conceptIds: [...new Set(sources.filter((s) => e.chunkIds.includes(s.chunkId)).map((s) => s.conceptId))],
   }));
   chunkCache.set(bundle.session.id, { at: Date.now(), chunks });
   return chunks;
