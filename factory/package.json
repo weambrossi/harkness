@@ -1,0 +1,16 @@
+{
+  "name": "software-factory",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": { "factory": "bin/factory" },
+  "engines": { "node": ">=23.6" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --disable-warning=ExperimentalWarning --test 'test/*.test.ts'",
+    "bench": "bin/factory bench",
+    "mutants": "node --disable-warning=ExperimentalWarning bench/mutants.ts",
+    "verify": "npm run typecheck && npm test && bin/factory docs-check && bin/factory bench && npm run mutants && bin/factory policy"
+  },
+  "dependencies": { "zod": "^4.6.7" }
+}

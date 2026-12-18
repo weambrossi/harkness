@@ -1,0 +1,24 @@
+{
+  "setup": "npm ci --no-audit --no-fund",
+  "checks": {
+    "lint": "npm run lint",
+    "typecheck": "npm run typecheck",
+    "test": "npm test"
+  },
+  "server": {
+    "prepare": "npm run build",
+    "command": "rm -rf data && ln -s \"$DATA_DIR\" data && AI_MOCK=1 exec npx next start -H \"$HOST\" -p \"$PORT\"",
+    "readyPath": "/",
+    "exclusive": true
+  },
+  "architecture": [
+    {
+      "name": "browser code stays away from the server",
+      "from": "components/**",
+      "disallow": ["db/**"],
+      "why": "Components reach data through server actions and route handlers, never the database."
+    }
+  ],
+  "protected": ["next.config.ts", "drizzle.config.ts", "factory/**"],
+  "limits": { "concurrency": 2, "checkTimeoutMin": 15 }
+}
