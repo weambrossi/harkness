@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { getClassroom } from "@/lib/server/classrooms";
 import { colorHex, needsLightInk } from "@/lib/palette";
 import { ClassroomHeader } from "@/components/classrooms/classroom-header";
-import { ClassroomTabs } from "@/components/classrooms/tabs";
 import { SetupChecklist } from "@/components/classrooms/setup-checklist";
 import { setupHiddenCookie, setupSteps } from "@/lib/classrooms/setup";
 import { listMaterials } from "@/lib/server/material/service";
@@ -30,7 +29,7 @@ export default async function ClassroomLayout({ children, params }: LayoutProps<
         } as React.CSSProperties
       }
     >
-      <div className="mx-auto w-full max-w-[960px] px-5 pt-7 sm:px-8 sm:pt-12">
+      <div className="mx-auto w-full max-w-[960px] px-5 pt-7 sm:px-8 sm:pt-10">
         <ClassroomHeader id={classroom.id} name={classroom.name} />
         {showSetup && steps && (
           <SetupChecklist
@@ -40,7 +39,6 @@ export default async function ClassroomLayout({ children, params }: LayoutProps<
             saved={listSavedStudents().map(toPickView)}
           />
         )}
-        <ClassroomTabs classroomId={classroom.id} />
       </div>
       <div className="mx-auto w-full max-w-[960px] px-5 pb-16 pt-6 sm:px-8 sm:pt-8">{children}</div>
     </div>

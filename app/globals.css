@@ -285,6 +285,44 @@ dialog.drawer[open] {
   animation: drawer-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* Concept road stop: a chunky round button with a darker rim that presses down. */
+.road-stop {
+  --stop-fill: var(--accent);
+  --stop-rim: color-mix(in srgb, var(--accent) 72%, #000);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 72px;
+  height: 66px;
+  border-radius: 50%;
+  color: var(--sticky-ink);
+  background: var(--stop-fill);
+  box-shadow: 0 7px 0 var(--stop-rim);
+  transition:
+    transform 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+.road-stop-todo {
+  --stop-fill: var(--panel);
+  --stop-rim: color-mix(in srgb, var(--line) 85%, var(--ink));
+  color: var(--ink-muted);
+  border: 2px solid var(--stop-rim);
+}
+.road-stop-next {
+  --stop-fill: var(--ink);
+  --stop-rim: color-mix(in srgb, var(--ink) 60%, #000);
+  color: var(--paper);
+}
+button:hover > .road-stop {
+  transform: translateY(2px);
+  box-shadow: 0 5px 0 var(--stop-rim);
+}
+button:active > .road-stop {
+  transform: translateY(7px);
+  box-shadow: 0 0 0 var(--stop-rim);
+}
+
 /* Icon chip: a small round pop of colour behind an icon. */
 .chip {
   display: inline-flex;

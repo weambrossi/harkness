@@ -147,7 +147,13 @@ Used as **choice cards**:
 ### Setup cards
 Three colour cards on a new classroom (yellow, blue, pink): a marker check, one small piece of art and a title, with no body text. Each to-do card is one big button: material opens "What are you teaching?" (files or a link), students opens "Who's in your class?". While the cards show, the page below never repeats the same request. Art is a black line doodle (`components/stationery/doodles.tsx`) or the blobs themselves.
 
-All other cards are plain white panels. Classroom tabs are pills: the active one is solid ink.
+### Start card
+The first thing on a classroom: the next concept's title and one big button, on the full classroom colour. The class peeks over its bottom edge and the files are a stack of kind icons; each opens a short menu to edit, remove or add. No sentences on the card.
+
+### Concept road
+`components/classrooms/concept-road.tsx`. Concepts are chunky round stops on a winding road, in order. Taught stops are ticked in the classroom colour at its strength intensity, the next stop is solid ink with a student standing on it, the rest are numbered. Nothing is locked: any stop opens its summary and a button to teach it.
+
+All other cards are plain white panels.
 
 **Not used:** washi tape, margin rules, paper textures, or doodles outside the setup cards.
 
@@ -158,7 +164,7 @@ All other cards are plain white panels. Classroom tabs are pills: the active one
 ### App shell (Notion-style)
 - **Left sidebar** (`--panel`, 240px, 1px right border): Harkness wordmark, Home, the classroom list (each row has its colour tab), "+ New classroom", Saved students, Settings, and the theme toggle at the bottom.
 - **Main area:** the graph-paper page, with content in a centred white panel (max ~960px) or directly on the paper for grid views.
-- **Classroom page:** serif title with a highlighter stroke, and tabs: **Material · Concepts · Students · Sessions · Progress**. One plain sentence under the tabs says what the open tab is for.
+- **Classroom page:** name and a "…" menu, the start card, then the concept road beside past classes and last scores. There are no tabs: Material, Concepts, Students, Past classes and Progress open from the part of the home page they belong to, each with a link back to the classroom.
 
 - **A file's page** is split by reader: **Outline** (the default: one overview, then a title, a sentence and 2–4 short points per topic), **Agent JSON** (the full structured notes the AI works from) and **Original text**. Never show raw extracted text by default.
 - **While a file is being read**, its row shows a live log: each topic as it's written, with its pages and summary.

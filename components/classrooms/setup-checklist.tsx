@@ -86,7 +86,7 @@ export function SetupChecklist({
         saved={saved}
         open={picking}
         onClose={() => setPicking(false)}
-        onSeated={() => router.push(`/classrooms/${classroomId}/students`)}
+        onSeated={() => router.push(`/classrooms/${classroomId}`)}
       />
     </section>
   );
