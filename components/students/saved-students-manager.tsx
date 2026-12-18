@@ -50,7 +50,7 @@ export function SavedStudentsManager({ saved }: { saved: SavedView[] }) {
                 type="button"
                 aria-label={`Delete ${s.settings.name}`}
                 onClick={() => start(() => deleteSavedStudentAction(s.id))}
-                className="rounded-md p-1.5 text-ink-muted hover:bg-panel-hover hover:text-ink"
+                className="p-1.5 text-ink-muted hover:bg-panel-hover hover:text-ink"
               >
                 <Trash2 {...icon} />
               </button>

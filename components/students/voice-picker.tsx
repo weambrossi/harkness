@@ -76,7 +76,7 @@ export function VoicePicker({ value, onChange }: { value: string | null; onChang
           onClick={preview}
           disabled={!value}
           aria-label={playing ? "Stop preview" : "Play voice preview"}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line text-ink-muted hover:bg-panel-hover hover:text-ink disabled:opacity-40"
+          className="flex h-9 w-9 shrink-0 items-center justify-center border border-line text-ink-muted hover:bg-panel-hover hover:text-ink disabled:opacity-40"
         >
           {playing ? <Square size={14} strokeWidth={1.5} /> : <Play size={14} strokeWidth={1.5} />}
         </button>

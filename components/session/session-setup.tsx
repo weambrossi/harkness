@@ -83,7 +83,6 @@ export function SessionSetup({
               type="button"
               role="radio"
               aria-checked={mode === m.value}
-              seed={`mode-${m.value}-${classroomId}`}
               color={color}
               onClick={() => setMode(m.value)}
               className={cn("flex min-h-32 flex-col gap-2 text-left outline-offset-4", mode === m.value && "outline-2 outline-solid outline-ink")}
@@ -99,7 +98,7 @@ export function SessionSetup({
 
       <section className="flex flex-col gap-3">
         <h2 className="text-label text-ink-muted">Timer</h2>
-        <div className="inline-flex w-fit rounded-md border border-line bg-panel p-0.5" role="radiogroup" aria-label="Timer">
+        <div className="inline-flex w-fit pixel-frame bg-panel p-0.5" role="radiogroup" aria-label="Timer">
           {TIMERS.map((t) => (
             <button
               key={t}
@@ -108,7 +107,7 @@ export function SessionSetup({
               aria-checked={timer === t}
               onClick={() => setTimer(t)}
               className={cn(
-                "h-8 rounded-[4px] px-4 text-body transition-colors duration-150",
+                "h-8 px-4 text-body transition-colors duration-150",
                 timer === t ? "bg-ink text-paper" : "text-ink-muted hover:text-ink",
               )}
             >
@@ -123,7 +122,7 @@ export function SessionSetup({
 
       <section className="flex flex-col gap-3">
         <h2 className="text-label text-ink-muted">Class energy</h2>
-        <div className="inline-flex w-fit rounded-md border border-line bg-panel p-0.5" role="radiogroup" aria-label="Class energy">
+        <div className="inline-flex w-fit pixel-frame bg-panel p-0.5" role="radiogroup" aria-label="Class energy">
           {CLASS_ENERGIES.map((e) => (
             <button
               key={e}
@@ -132,7 +131,7 @@ export function SessionSetup({
               aria-checked={energy === e}
               onClick={() => setEnergy(e)}
               className={cn(
-                "h-8 rounded-[4px] px-4 text-body transition-colors duration-150",
+                "h-8 px-4 text-body transition-colors duration-150",
                 energy === e ? "bg-ink text-paper" : "text-ink-muted hover:text-ink",
               )}
             >

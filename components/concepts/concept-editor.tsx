@@ -53,7 +53,7 @@ function InlineEdit({
           setDraft(value);
           setEditing(true);
         }}
-        className={cn("rounded-sm text-left hover:bg-panel-hover", className)}
+        className={cn(" text-left hover:bg-panel-hover", className)}
         title="Click to rename"
       >
         {value}
@@ -132,7 +132,7 @@ export function ConceptEditor({
         </p>
       )}
       {failedMessage && !working && (
-        <div className="flex items-center justify-between gap-4 rounded-md border border-line bg-panel px-4 py-3">
+        <div className="flex items-center justify-between gap-4 pixel-frame bg-panel px-4 py-3">
           <p className="text-small text-danger">{failedMessage}</p>
           <Button variant="text" size="sm" onClick={() => run(() => rerunConceptsAction(classroomId))}>
             <RotateCcw {...icon} /> Try again
@@ -218,7 +218,7 @@ export function ConceptEditor({
                           type="button"
                           aria-label={`Remove subtopic ${s.title}`}
                           onClick={() => run(() => deleteSubtopicAction(classroomId, s.id))}
-                          className="rounded-sm p-0.5 text-ink-faint opacity-0 hover:text-ink group-hover/sub:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
+                          className="p-0.5 text-ink-faint opacity-0 hover:text-ink group-hover/sub:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
                         >
                           <X size={12} strokeWidth={1.5} />
                         </button>
@@ -277,7 +277,7 @@ export function ConceptEditor({
                     aria-label={`Move ${c.title} up`}
                     disabled={index === 0}
                     onClick={() => run(() => moveConceptAction(classroomId, c.id, index - 1))}
-                    className="rounded-md p-1.5 text-ink-muted hover:bg-panel hover:text-ink disabled:opacity-30"
+                    className="p-1.5 text-ink-muted hover:bg-panel hover:text-ink disabled:opacity-30"
                   >
                     <ArrowUp {...icon} />
                   </button>
@@ -286,7 +286,7 @@ export function ConceptEditor({
                     aria-label={`Move ${c.title} down`}
                     disabled={index === concepts.length - 1}
                     onClick={() => run(() => moveConceptAction(classroomId, c.id, index + 1))}
-                    className="rounded-md p-1.5 text-ink-muted hover:bg-panel hover:text-ink disabled:opacity-30"
+                    className="p-1.5 text-ink-muted hover:bg-panel hover:text-ink disabled:opacity-30"
                   >
                     <ArrowDown {...icon} />
                   </button>
@@ -294,7 +294,7 @@ export function ConceptEditor({
                     type="button"
                     aria-label={`Delete ${c.title}`}
                     onClick={() => run(() => deleteConceptAction(classroomId, c.id))}
-                    className="rounded-md p-1.5 text-ink-muted hover:bg-panel hover:text-ink"
+                    className="p-1.5 text-ink-muted hover:bg-panel hover:text-ink"
                   >
                     <Trash2 {...icon} />
                   </button>

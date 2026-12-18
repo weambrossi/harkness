@@ -147,7 +147,7 @@ export function NewClassroomForm() {
           />
 
           {requestError && (
-            <div role="alert" className="flex flex-col items-start gap-3 rounded-md border border-danger/40 px-4 py-3 sm:flex-row sm:items-center">
+            <div role="alert" className="flex flex-col items-start gap-3 border border-danger/40 px-4 py-3 sm:flex-row sm:items-center">
               <p className="flex min-w-0 flex-1 items-start gap-2 text-small text-danger">
                 <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden />
                 {requestError}
@@ -185,7 +185,7 @@ export function NewClassroomForm() {
 
       <figure className="hidden lg:block" aria-hidden>
         <figcaption className="mb-2 text-label text-ink-muted">On Home</figcaption>
-        <StickyNote seed="preview" color={colorHex(color)} className="flex aspect-[4/3] flex-col justify-between">
+        <StickyNote color={colorHex(color)} className="flex aspect-[4/3] flex-col justify-between">
           <span className="chip h-9 w-9 self-end" style={{ "--chip": "var(--panel)" } as React.CSSProperties}>
             <ArrowUpRight size={18} strokeWidth={2} className="text-ink" />
           </span>

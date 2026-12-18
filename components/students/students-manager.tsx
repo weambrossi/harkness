@@ -64,7 +64,7 @@ export function StudentsManager({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="rounded-lg">
+      <div className="">
         <HarknessTable
           students={students.map((s) => ({ id: s.id, name: s.settings.name, avatar: s.settings.avatar }))}
           avatarSize={72}
@@ -117,14 +117,14 @@ export function StudentsManager({
                     type="button"
                     aria-label={`Remove ${s.settings.name}`}
                     onClick={() => act(() => removeStudentAction(classroomId, s.id))}
-                    className="rounded-md p-1.5 text-ink-muted hover:bg-panel-hover hover:text-ink"
+                    className="p-1.5 text-ink-muted hover:bg-panel-hover hover:text-ink"
                   >
                     <Trash2 {...icon} />
                   </button>
                 </div>
               </div>
               {debug && (
-                <details className="rounded-md border border-line bg-paper px-3 py-2 text-small">
+                <details className="pixel-frame bg-paper px-3 py-2 text-small">
                   <summary className="cursor-pointer text-label text-ink-muted">Brief (debug) · {s.brief.status}</summary>
                   {s.brief.content ? (
                     <div className="mt-2 flex flex-col gap-2">

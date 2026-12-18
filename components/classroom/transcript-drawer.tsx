@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import type { LiveQuestion, TranscriptEntry } from "@/lib/session/types";
 import { cn } from "@/lib/utils";
@@ -25,6 +25,7 @@ export function TranscriptDrawer({
   questions,
   names,
   startedAt,
+  speakingNow,
 }: {
   open: boolean;
   onClose: () => void;
@@ -32,7 +33,17 @@ export function TranscriptDrawer({
   questions: Record<string, LiveQuestion>;
   names: Record<string, string>;
   startedAt: number;
+  /** What the Teacher is saying at this moment. */
+  speakingNow?: string;
 }) {
+  const listRef = useRef<HTMLOListElement>(null);
+
+  // Follow the conversation as it grows.
+  useEffect(() => {
+    const list = listRef.current;
+    if (open && list) list.scrollTop = list.scrollHeight;
+  }, [open, transcript.length, speakingNow]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -50,12 +61,12 @@ export function TranscriptDrawer({
     >
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <h2 className="text-h3">Transcript</h2>
-        <button type="button" onClick={onClose} aria-label="Close transcript" className="rounded-md p-1 text-ink-muted hover:bg-panel-hover hover:text-ink">
+        <button type="button" onClick={onClose} aria-label="Close transcript" className="p-1 text-ink-muted hover:bg-panel-hover hover:text-ink">
           <X size={16} strokeWidth={1.5} />
         </button>
       </div>
-      <ol className="flex-1 overflow-y-auto px-4 py-3">
-        {transcript.length === 0 && <li className="text-small text-ink-muted">Nothing said yet.</li>}
+      <ol ref={listRef} className="flex-1 overflow-y-auto px-4 py-3">
+        {transcript.length === 0 && !speakingNow && <li className="text-small text-ink-muted">Nothing said yet.</li>}
         {transcript.map((t) => {
           const isTeacher = t.speaker === "teacher";
           const name = isTeacher ? "You" : names[(t.speaker as { studentId: string }).studentId] ?? "Student";
@@ -75,6 +86,14 @@ export function TranscriptDrawer({
             </li>
           );
         })}
+        {speakingNow && (
+          <li className="mb-3">
+            <p className="text-small text-ink-muted">
+              <span className="font-medium text-ink">You</span> · talking now
+            </p>
+            <p className="text-body text-ink-muted">{speakingNow}</p>
+          </li>
+        )}
       </ol>
     </aside>
   );

@@ -37,7 +37,7 @@ export function SetupChecklist({
   const headingId = `setup-${classroomId}`;
 
   return (
-    <section aria-labelledby={headingId} className="mt-8">
+    <section aria-labelledby={headingId} className="setup-cards mt-8">
       <div className="flex items-center justify-between gap-4">
         <h2 id={headingId} className="text-h2 text-ink">
           Get your classroom ready
@@ -110,12 +110,12 @@ function SetupCard({
     <>
       <MarkerCheck checked={done} size={38} className="sm:self-start" />
       <span className="order-2 flex shrink-0 justify-end max-sm:[zoom:0.7] sm:order-none sm:col-span-2 sm:h-[76px] sm:items-start">{art}</span>
-      <span className="min-w-0 flex-1 sm:col-span-2 font-display text-[18px] font-semibold leading-6 tracking-[-0.015em]">
+      <span className="min-w-0 flex-1 sm:col-span-2 font-display text-h3">
         {title}
         {done && <span className="sr-only"> (done)</span>}
       </span>
       {onClick ? (
-        <span className="order-3 flex h-8 w-8 shrink-0 items-center justify-center justify-self-end rounded-full bg-white sm:order-none">
+        <span className="order-3 flex h-8 w-8 shrink-0 items-center justify-center justify-self-end bg-[#fffaec] sm:order-none">
           <Plus size={18} strokeWidth={2.5} aria-hidden />
         </span>
       ) : (
@@ -132,7 +132,7 @@ function SetupCard({
   );
 
   return onClick ? (
-    <StickyNote as="button" type="button" seed={title} color={color} style={style} className={className} onClick={onClick}>
+    <StickyNote as="button" type="button" color={color} style={style} className={className} onClick={onClick}>
       {content}
     </StickyNote>
   ) : (

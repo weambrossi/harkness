@@ -38,7 +38,7 @@ export function MobileNav({ wordmark, children }: { wordmark: ReactNode; childre
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-line bg-panel/90 px-4 backdrop-blur md:hidden [padding-top:env(safe-area-inset-top)]">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b-[3px] border-frame bg-panel px-4 md:hidden [padding-top:env(safe-area-inset-top)]">
         {wordmark}
         <button
           type="button"
@@ -46,7 +46,7 @@ export function MobileNav({ wordmark, children }: { wordmark: ReactNode; childre
           aria-label="Open menu"
           aria-haspopup="dialog"
           aria-expanded={open}
-          className="flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors hover:bg-panel-hover"
+          className="flex h-11 w-11 items-center justify-center text-ink transition-colors hover:bg-panel-hover"
         >
           <Menu size={22} strokeWidth={2} />
         </button>
@@ -59,7 +59,7 @@ export function MobileNav({ wordmark, children }: { wordmark: ReactNode; childre
         onClick={(e) => {
           if (e.target === ref.current) setOpen(false);
         }}
-        className="drawer m-0 ml-auto h-dvh max-h-none w-[min(86vw,320px)] max-w-none border-l border-line bg-panel p-0 text-ink backdrop:bg-black/40 md:hidden"
+        className="drawer m-0 ml-auto h-dvh max-h-none w-[min(86vw,320px)] max-w-none border-l-[6px] border-frame bg-panel p-0 text-ink backdrop:bg-black/40 md:hidden"
       >
         <div className="flex h-full flex-col [padding-bottom:env(safe-area-inset-bottom)]">
           <div className="flex h-14 shrink-0 items-center justify-between px-4">
@@ -68,7 +68,7 @@ export function MobileNav({ wordmark, children }: { wordmark: ReactNode; childre
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close menu"
-              className="flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors hover:bg-panel-hover"
+              className="flex h-11 w-11 items-center justify-center text-ink transition-colors hover:bg-panel-hover"
             >
               <X size={22} strokeWidth={2} />
             </button>

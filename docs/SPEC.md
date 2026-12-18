@@ -134,7 +134,7 @@ Kept simple; see [DESIGN.md](DESIGN.md#classroom-screen-live-session) for the la
 
 ### Teaching input
 - The teacher can **speak or type**.
-- **Teacher's voice:** the browser's built-in speech recognition (Web Speech API).
+- **Teacher's voice:** recorded in the browser and transcribed by Whisper through OpenRouter, with live captions refreshed about every second. The class starts reviewing from the captions, so hands can go up as soon as the teacher pauses.
 - **Students' voices:** **ElevenLabs** text-to-speech, with each student's chosen voice and the text always shown alongside.
 
 ### When students raise their hands
@@ -227,7 +227,7 @@ Model names are set in config so they can be swapped.
 | Styling / UI | **Tailwind CSS** + **shadcn/ui** | Fast to build, components you own. |
 | Database | **SQLite** via **Drizzle ORM** | Drizzle also supports Postgres, so moving to Supabase is a config change. |
 | LLM calls | **Vercel AI SDK** + **OpenRouter** provider | Streaming, structured output, any OpenRouter model. |
-| Teacher speech-to-text | Browser **Web Speech API** | Free and built in. |
+| Teacher speech-to-text | **Whisper** via OpenRouter | Live captions re-send the sentence so far, so a class uses several times its length in audio. |
 | Student voices | **ElevenLabs** TTS via server routes | A voice per student. |
 | Whiteboard | **Excalidraw** | Open source (MIT), embeds in React. |
 | Material parsing | PDF text extraction. Office parsers for slides and docs. Vision model for images and handwriting. Code and text read as-is. | Turns every upload into text for the students and grader. |

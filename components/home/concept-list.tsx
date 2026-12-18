@@ -38,7 +38,7 @@ export function ConceptRow({
     <li className="py-1">
       <Link
         href={`/classrooms/${classroomId}/sessions/new?concept=${concept.id}`}
-        className="group flex min-h-16 items-center gap-4 rounded-md px-3 py-2 transition-colors duration-150 hover:bg-panel-hover"
+        className="group flex min-h-16 items-center gap-4 px-3 py-2 transition-colors duration-150 hover:bg-panel-hover"
       >
         <span className="shrink-0 text-ink" aria-hidden>
           {icon}
@@ -63,7 +63,7 @@ export function ConceptRow({
 export function StatusPill({ color, children }: { color: string; children: ReactNode }) {
   return (
     <span
-      className="inline-flex h-7 shrink-0 items-center rounded-full px-3 text-small font-medium text-ink"
+      className="inline-flex h-7 shrink-0 items-center px-3 text-small font-medium text-ink"
       style={{ background: `color-mix(in srgb, ${color} 25%, var(--panel))` }}
     >
       {children}

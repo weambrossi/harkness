@@ -2,7 +2,8 @@ import "server-only";
 import { eq, inArray } from "drizzle-orm";
 import { conceptSources, conceptStrength, materialChunks, questions, reports, sessions } from "@/db/schema";
 import { getDb, type Db } from "@/lib/server/db";
-import { runJob } from "@/lib/server/ai/run";
+import { AiJobError, runJob } from "@/lib/server/ai/run";
+import { MissingEnvError } from "@/lib/server/env";
 import { SCORE_INSTRUCTIONS, ScoreSessionSchema, scorePrompt } from "@/lib/server/ai/prompts/score";
 import { loadBundle } from "@/lib/server/session/store";
 import { background, isQueued, serialize } from "@/lib/server/queue";
@@ -10,6 +11,20 @@ import { replay } from "@/lib/session/machine";
 import { coverageScore, overallScore, resolvingScore } from "@/lib/scoring/metrics";
 
 const EXCERPT_BUDGET_CHARS = 120_000;
+const MAX_OUTPUT_TOKENS = 16_000;
+/** Most failures clear up by themselves in seconds, so wait and try again before telling the Teacher. */
+const RETRY_DELAYS_MS = [3_000, 8_000, 20_000];
+
+/** Why the report is on hold, in words the Teacher can act on. */
+function failureMessage(error: unknown): string {
+  if (error instanceof MissingEnvError) return "Add your OpenRouter key to .env.local to score sessions.";
+  if (error instanceof AiJobError) {
+    if (error.kind === "credits") return "Your OpenRouter balance is too low to grade this class. Top it up, then score it here.";
+    if (error.kind === "timeout") return "The grader is taking far too long to answer right now. Give it a few minutes, then score it here.";
+    if (error.kind === "provider") return "The grader couldn't be reached. Check your connection, then score it here.";
+  }
+  return "The grader's answer came back garbled. Scoring it again usually sorts that out.";
+}
 
 function clock(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -20,15 +35,29 @@ function setStatus(sessionId: string, status: "scoring" | "scored" | "scoring_fa
   db.update(sessions).set({ status, scoringError: error }).where(eq(sessions.id, sessionId)).run();
 }
 
+/** Retries a failed model call after each delay. A missing key won't fix itself, so it isn't retried. */
+async function withRetries<T>(delaysMs: readonly number[], run: () => Promise<T>): Promise<T> {
+  for (const delay of delaysMs) {
+    try {
+      return await run();
+    } catch (error) {
+      if (!(error instanceof AiJobError)) throw error;
+      console.warn(`[scoreSession] ${error.kind}, trying again in ${delay} ms`);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  return run();
+}
+
 /**
  * A6: score an ended session and write the report (TASKS T5.1).
  * Always one at a time per session, so a retry and a background run can't both write.
  */
-export function scoreSession(sessionId: string, db: Db = getDb()): Promise<void> {
-  return serialize(`score:${sessionId}`, () => runScoring(sessionId, db));
+export function scoreSession(sessionId: string, db: Db = getDb(), retryDelaysMs: readonly number[] = RETRY_DELAYS_MS): Promise<void> {
+  return serialize(`score:${sessionId}`, () => runScoring(sessionId, db, retryDelaysMs));
 }
 
-async function runScoring(sessionId: string, db: Db): Promise<void> {
+async function runScoring(sessionId: string, db: Db, retryDelaysMs: readonly number[]): Promise<void> {
   const bundle = loadBundle(sessionId, db);
   if (!bundle) return;
   const { session } = bundle;
@@ -61,7 +90,7 @@ async function runScoring(sessionId: string, db: Db): Promise<void> {
     }
 
     const asked = Object.values(state.questions).filter((q) => q.calledOnAt != null);
-    const { output, model } = await runJob({
+    const { output, model } = await withRetries(retryDelaysMs, () => runJob({
       job: "scoreSession",
       tier: "strong",
       schema: ScoreSessionSchema,
@@ -89,7 +118,8 @@ async function runScoring(sessionId: string, db: Db): Promise<void> {
       }),
       timeoutMs: 240_000,
       temperature: 0.2,
-    });
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
+    }));
 
     // Keep only references the model got right.
     const conceptIds = new Set(concepts.map((c) => c.id));
@@ -167,14 +197,7 @@ async function runScoring(sessionId: string, db: Db): Promise<void> {
     });
   } catch (error) {
     console.error("[scoreSession]", error);
-    setStatus(
-      sessionId,
-      "scoring_failed",
-      error instanceof Error && /OPENROUTER_API_KEY/.test(error.message)
-        ? "Add your OpenRouter key to .env.local to score sessions."
-        : "Scoring didn't finish. Try again.",
-      db,
-    );
+    setStatus(sessionId, "scoring_failed", failureMessage(error), db);
   }
 }
 

@@ -10,13 +10,13 @@ import { cn } from "@/lib/utils";
 
 const icon = { size: 20, strokeWidth: 1.75, "aria-hidden": true } as const;
 const iconButton =
-  "flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors duration-150 hover:bg-panel-hover aria-expanded:bg-panel-hover";
+  "flex h-11 w-11 items-center justify-center text-ink transition-colors duration-150 hover:bg-panel-hover aria-expanded:bg-panel-hover";
 
 /** Bottom row of the sidebar: profile, settings and theme. */
 export function SidebarFooter() {
   const onSettings = usePathname() === "/settings";
   return (
-    <div className="flex items-center justify-between border-t border-line px-3 py-2">
+    <div className="flex items-center justify-between border-t-[3px] border-line px-3 py-2">
       {/* v1 has no accounts (docs/SPEC.md), so the profile only says where work is kept. */}
       <Menu label="Profile" side="top" className="w-52" triggerClassName={iconButton} trigger={<CircleUserRound {...icon} />}>
         {() => (

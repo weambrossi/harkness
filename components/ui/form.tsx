@@ -2,7 +2,7 @@ import type { ComponentPropsWithoutRef } from "react";
 import { cn } from "@/lib/utils";
 
 export const inputClass =
-  "h-9 w-full rounded-md border border-line bg-panel px-3 text-body text-ink placeholder:text-ink-faint transition-colors duration-150 hover:border-ink-faint focus:border-focus focus:outline-none";
+  "h-9 w-full border-[3px] border-line bg-panel px-3 text-body text-ink placeholder:text-ink-faint transition-colors duration-150 hover:border-ink-faint focus:border-focus focus:outline-none";
 
 export function Input({ className, ...props }: ComponentPropsWithoutRef<"input">) {
   return <input className={cn(inputClass, className)} {...props} />;

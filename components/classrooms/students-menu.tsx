@@ -36,7 +36,7 @@ export function StudentsMenu({
         <button
           type="button"
           onClick={() => setPicking(true)}
-          className="mb-6 inline-flex h-14 items-center gap-2 whitespace-nowrap rounded-full bg-white px-6 text-[18px] font-semibold text-[#1b2233] transition-transform duration-150 hover:-translate-y-px sm:mb-8"
+          className="mb-6 inline-flex h-[50px] items-center gap-2 whitespace-nowrap pixel-frame bg-panel px-6 text-[25px] font-display text-ink transition-transform duration-150 hover:-translate-y-px"
         >
           <Plus size={18} strokeWidth={2.5} aria-hidden /> Add students
         </button>
@@ -44,11 +44,11 @@ export function StudentsMenu({
         <Menu
           label={`Edit your ${n} student${n === 1 ? "" : "s"}`}
           align="end"
-          triggerClassName="group flex items-end gap-2 rounded-t-lg"
+          triggerClassName="group flex items-end gap-2"
           trigger={
             <>
               <ClassPeek students={students.map((s) => ({ id: s.id, avatar: s.settings.avatar }))} />
-              <span className="mb-4 flex h-11 min-w-11 items-center justify-center gap-1 rounded-full bg-white px-3 text-small font-semibold text-[#1b2233] transition-transform duration-150 group-hover:-translate-y-px">
+              <span className="mb-4 flex h-11 min-w-11 items-center justify-center gap-1 pixel-frame bg-panel px-3 text-small font-semibold text-ink transition-transform duration-150 group-hover:-translate-y-px">
                 {n > PEEK_MAX && <span>+{n - PEEK_MAX}</span>}
                 <Pencil size={17} strokeWidth={2} aria-hidden />
               </span>
@@ -93,13 +93,13 @@ export function StudentsMenu({
                   setPicking(true);
                 }}
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-line">
                   <Plus size={16} strokeWidth={2} aria-hidden />
                 </span>
                 Add students
               </button>
               <Link href={`/classrooms/${classroomId}/students`} className={menuRow}>
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-line">
                   <Armchair size={16} strokeWidth={2} aria-hidden />
                 </span>
                 See the table

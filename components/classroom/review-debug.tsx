@@ -7,7 +7,7 @@ export function ReviewDebug({ events, names }: { events: SessionEvent[]; names: 
   const reviews = events.filter((e) => e.type === "review_completed").slice(-5).reverse();
   const judged = events.filter((e) => e.type === "answer_judged").slice(-3).reverse();
   return (
-    <div className="pointer-events-auto fixed left-3 top-14 z-50 max-h-[70vh] w-80 overflow-y-auto rounded-md border border-line bg-panel p-3 text-small shadow-pop">
+    <div className="pointer-events-auto fixed left-3 top-14 z-50 max-h-[70vh] w-80 overflow-y-auto pixel-pop bg-panel p-3 text-small">
       <p className="mb-2 text-label text-ink-muted">Review debug</p>
       {reviews.length === 0 && <p className="text-ink-muted">No reviews yet.</p>}
       {reviews.map((e) => {

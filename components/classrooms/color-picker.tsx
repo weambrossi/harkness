@@ -56,7 +56,7 @@ export function ColorPicker({
               />
               <span
                 className={cn(
-                  "flex h-9 w-9 items-center justify-center rounded-full border border-black/15 transition-transform duration-150",
+                  "flex h-9 w-9 items-center justify-center border border-black/15 transition-transform duration-150",
                   "group-hover:scale-110 peer-disabled:opacity-50 peer-disabled:group-hover:scale-100",
                   "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-[5px] peer-focus-visible:outline-focus",
                   selected && "ring-2 ring-ink ring-offset-2 ring-offset-panel",
@@ -73,7 +73,7 @@ export function ColorPicker({
         {/* Custom: the native colour input sits over a labelled pill. */}
         <label
           className={cn(
-            "relative ml-1 inline-flex h-11 items-center gap-2 rounded-full border px-2 pr-3.5 text-small font-medium text-ink transition-colors duration-150",
+            "relative ml-1 inline-flex h-11 items-center gap-2 border px-2 pr-3.5 text-small font-medium text-ink transition-colors duration-150",
             "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus",
             custom ? "border-ink" : "border-line hover:border-ink-faint",
             disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
@@ -82,7 +82,7 @@ export function ColorPicker({
           <span
             aria-hidden
             className={cn(
-              "flex h-7 w-7 items-center justify-center rounded-full border",
+              "flex h-7 w-7 items-center justify-center border",
               custom ? "border-black/15" : "border-dashed border-ink-faint",
             )}
             style={custom ? { background: value } : undefined}
@@ -98,7 +98,7 @@ export function ColorPicker({
             type="color"
             value={custom ? value : "#3a7bd5"}
             onChange={(e) => onChange(e.target.value.toLowerCase() as ClassroomColor)}
-            className="absolute inset-0 h-full w-full cursor-pointer rounded-full opacity-0 disabled:cursor-not-allowed"
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
           />
         </label>
       </div>

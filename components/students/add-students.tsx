@@ -80,11 +80,11 @@ export function AddStudents({
             <button
               type="button"
               onClick={() => setBlank({ ...BLANK_STUDENT })}
-              className="group flex min-h-40 flex-col items-center justify-center gap-2 self-stretch rounded-lg border-2 border-dashed border-ink-faint p-3 text-center transition-colors duration-150 hover:border-ink hover:bg-panel-hover"
+              className="group flex min-h-40 flex-col items-center justify-center gap-2 self-stretch border-2 border-dashed border-ink-faint p-3 text-center transition-colors duration-150 hover:border-ink hover:bg-panel-hover"
             >
               <span className="chip relative h-14 w-14" style={{ "--chip": "var(--pop-lavender)" } as React.CSSProperties}>
                 <Plus size={26} strokeWidth={2.5} aria-hidden />
-                <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border border-line bg-panel text-ink">
+                <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center pixel-frame bg-panel text-ink">
                   <Camera size={13} aria-hidden />
                 </span>
               </span>
@@ -134,7 +134,7 @@ function PickCard({ p, picked, onToggle }: { p: PickView; picked: boolean; onTog
   return (
     <div
       className={cn(
-        "relative flex min-h-40 flex-col rounded-lg border-2 transition-colors duration-150",
+        "relative flex min-h-40 flex-col border-2 transition-colors duration-150",
         picked ? "border-ink bg-panel-hover" : "border-line bg-panel has-[button:first-child:hover]:bg-panel-hover",
       )}
     >
@@ -142,7 +142,7 @@ function PickCard({ p, picked, onToggle }: { p: PickView; picked: boolean; onTog
         type="button"
         aria-pressed={picked}
         onClick={onToggle}
-        className={cn("flex flex-1 flex-col items-center rounded-lg px-2 pt-4 text-center", notes ? "pb-1" : "pb-4")}
+        className={cn("flex flex-1 flex-col items-center px-2 pt-4 text-center", notes ? "pb-1" : "pb-4")}
       >
         {/* Picked students put their hand up. */}
         <Avatar avatar={p.avatar} name="" state={picked ? "raised" : "idle"} showBadge={false} size={60} />

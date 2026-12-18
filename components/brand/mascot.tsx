@@ -10,7 +10,7 @@ export function Mascot({ size = 40, className }: { size?: number; className?: st
       width={size}
       height={size}
       priority
-      className={cn("mascot shrink-0 rounded-[28%] select-none", className)}
+      className={cn("mascot shrink-0 select-none", className)}
       draggable={false}
     />
   );

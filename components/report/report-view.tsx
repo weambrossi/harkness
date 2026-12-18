@@ -71,8 +71,8 @@ export function ReportView({ data }: { data: ReportData }) {
         <p className="text-label text-ink-muted">
           {data.mode === "guided" ? "Guided" : "Open"} · {data.timerMinutes} min · {date}
         </p>
-        <div className="flex items-end gap-4">
-          <p className="font-display text-[96px] font-bold leading-none tracking-[-0.04em]">
+        <div className="flex items-end gap-9">
+          <p className="font-display text-[96px] leading-none">
             <Highlighter>{data.overall}</Highlighter>
           </p>
           <p className="pb-3 text-body text-ink-muted">out of 100</p>
@@ -95,8 +95,8 @@ export function ReportView({ data }: { data: ReportData }) {
                   </p>
                   <p className="text-small text-ink-muted">{METRIC_LABELS[m].blurb}</p>
                 </div>
-                <div className="h-2 flex-1 overflow-hidden rounded-full bg-panel-hover" aria-hidden>
-                  <div className="h-full rounded-full bg-ink" style={{ width: `${v ?? 0}%` }} />
+                <div className="h-2 flex-1 overflow-hidden bg-panel-hover" aria-hidden>
+                  <div className="h-full bg-ink" style={{ width: `${v ?? 0}%` }} />
                 </div>
                 <span className="w-12 text-right text-h3 tabular-nums">{v ?? "—"}</span>
               </div>

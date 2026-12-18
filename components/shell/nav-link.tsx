@@ -21,8 +21,8 @@ export function NavLink({
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-11 shrink-0 items-center gap-2.5 rounded-full px-2 text-body text-ink-muted transition-colors duration-150 hover:bg-panel-hover hover:text-ink",
-        active && "bg-panel-hover font-medium text-ink",
+        "flex h-11 shrink-0 items-center gap-2.5 px-2 text-label text-ink-muted transition-colors duration-150 hover:bg-panel-hover hover:text-ink",
+        active && "bg-panel-hover text-ink",
       )}
     >
       {children}

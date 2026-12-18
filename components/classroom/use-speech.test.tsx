@@ -11,10 +11,13 @@ class FakeRecorder {
   mimeType = "audio/webm";
   ondataavailable: ((e: { data: Blob }) => void) | null = null;
   onstop: (() => void) | null = null;
-  start() {
+  timer?: ReturnType<typeof setInterval>;
+  start(every?: number) {
     this.state = "recording";
+    if (every) this.timer = setInterval(() => this.ondataavailable?.({ data: new Blob(["audio"]) }), every);
   }
   stop() {
+    clearInterval(this.timer);
     this.state = "inactive";
     this.ondataavailable?.({ data: new Blob(["audio"]) });
     this.onstop?.();
@@ -105,4 +108,27 @@ test("listening picks up again after a student pause", async () => {
   act(() => result.current.resume());
   await talk();
   expect(result.current.status).toBe("hearing");
+});
+
+test("words show up while the Teacher is still talking, then give way to the finished sentence", async () => {
+  const { result, onUtterance } = await listening();
+  level = 0.3;
+  await act(async () => void vi.advanceTimersByTime(1600));
+  await act(async () => {
+    reply("Photosynthesis makes");
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(result.current.interim).toBe("Photosynthesis makes");
+  expect(onUtterance).not.toHaveBeenCalled();
+
+  level = 0;
+  await act(async () => void vi.advanceTimersByTime(1500));
+  await act(async () => {
+    reply("Photosynthesis makes sugar.");
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(onUtterance).toHaveBeenCalledExactlyOnceWith("Photosynthesis makes sugar.");
+  expect(result.current.interim).toBe("");
+  // One caption, then one transcript started as the pause began and kept.
+  expect(fetch).toHaveBeenCalledTimes(2);
 });

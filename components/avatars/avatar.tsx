@@ -20,6 +20,7 @@ export function Avatar({
   name,
   bobOffset = 0,
   showBadge = true,
+  showBubble = true,
   className,
 }: {
   avatar: AvatarSpec;
@@ -28,10 +29,12 @@ export function Avatar({
   name: string;
   bobOffset?: number;
   showBadge?: boolean;
+  /** Off where an emote already shows the reaction. */
+  showBubble?: boolean;
   className?: string;
 }) {
   const raised = state === "raised";
-  const bubble = avatar.style === "photo" ? BUBBLE[state] : undefined;
+  const bubble = showBubble && avatar.style === "photo" ? BUBBLE[state] : undefined;
 
   return (
     <div className={cn("relative inline-block", className)} style={{ width: size, height: size * 1.1 }}>
@@ -45,7 +48,7 @@ export function Avatar({
             alt={name}
             width={size}
             height={size}
-            className="aspect-square rounded-full border border-line object-cover"
+            className="aspect-square border border-line object-cover"
             style={{ width: size * 0.92, height: size * 0.92 }}
           />
         </div>
@@ -55,7 +58,7 @@ export function Avatar({
         <span
           aria-label="Hand raised"
           className={cn(
-            "anim-pop absolute top-0 flex h-6 w-6 items-center justify-center rounded-full border border-line bg-panel text-[13px] shadow-pop",
+            "anim-pop absolute top-0 flex h-6 w-6 items-center justify-center pixel-pop bg-panel text-[13px]",
             // Blobs raise their right arm, so the badge sits on the other side.
             avatar.style === "blob" ? "-left-1" : "-right-1",
           )}
@@ -66,7 +69,7 @@ export function Avatar({
       {bubble && (
         <span
           aria-hidden
-          className="anim-pop absolute -right-1 top-0 flex h-6 min-w-6 items-center justify-center rounded-full border border-line bg-panel px-1.5 text-small font-semibold text-ink shadow-pop"
+          className="anim-pop absolute -right-1 top-0 flex h-6 min-w-6 items-center justify-center pixel-pop bg-panel px-1.5 text-small font-semibold text-ink"
         >
           {bubble}
         </span>

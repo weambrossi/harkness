@@ -64,7 +64,7 @@ export function Menu({
       {open && (
         <div
           className={cn(
-            "anim-fade absolute z-30 w-[min(300px,calc(100vw-72px))] rounded-lg border border-line bg-panel p-2 text-ink shadow-pop",
+            "anim-fade absolute z-30 w-[min(300px,calc(100vw-72px))] pixel-pop bg-panel p-2 text-ink",
             side === "top" ? "bottom-full mb-2" : "top-full mt-2",
             align === "end" ? "right-0" : "left-0",
             className,
@@ -79,8 +79,8 @@ export function Menu({
 
 /** Shared look for a full-width row in a Menu. */
 export const menuRow =
-  "flex min-h-11 w-full min-w-0 items-center gap-3 rounded-md px-2 text-left text-body font-medium transition-colors duration-150 hover:bg-panel-hover";
+  "flex min-h-11 w-full min-w-0 items-center gap-3 px-2 text-left text-body font-medium transition-colors duration-150 hover:bg-panel-hover";
 
 /** Small icon button at the end of a Menu row. */
 export const menuIconButton =
-  "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors duration-150 hover:bg-panel-hover hover:text-ink disabled:opacity-50";
+  "flex h-11 w-11 shrink-0 items-center justify-center text-ink-muted transition-colors duration-150 hover:bg-panel-hover hover:text-ink disabled:opacity-50";
