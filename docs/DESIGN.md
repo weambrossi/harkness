@@ -66,7 +66,7 @@ Each classroom picks **one** colour when it's created: one of these eight base s
 
 **Where the classroom colour appears:**
 - the colour tab next to the classroom in the sidebar
-- its sticky-note card in the classroom grid
+- the **Up next** card on the home page, and the small status pills beside concepts to review
 - the highlighter stroke under its page title (H1)
 - the highlighter swipe on secondary buttons while inside that classroom
 - **concept strength** in the Progress view, at three intensities of the classroom's colour: ~25% = weak, ~55% = okay, 100% = strong
@@ -115,10 +115,10 @@ Soft pastel tiles, like a colourful course dashboard:
 - **20px** corners, no border, no resting shadow
 - fill = a **45% tint** of the classroom colour over the panel (full colour in dark mode), text = `#1B2233` in both themes
 - on hover the card lifts 3px with a soft shadow and leans by its seeded tilt (−1.5° to +1.5°)
-- on the home grid each card has a round white arrow chip that turns on hover
+- a card that isn't itself a button (`sticky-note-still`) doesn't lift
 
 ### Icon chips
-Round 24px pops of palette colour behind a nav icon (sidebar: Home yellow). Icon ink is `#1B2233`. New classroom and the bottom row use plain `--ink` icons with no chip, so they don't read as classrooms.
+Round 24px pops of palette colour behind a nav icon (sidebar: Home yellow, Activity blue). Icon ink is `#1B2233`. New classroom and the bottom row use plain `--ink` icons with no chip, so they don't read as classrooms.
 
 ### Mascot
 `components/brand/mascot.tsx`, image at `public/brand/mascot.png`. A rounded yellow tile that sits still and wiggles only when hovered directly. Used in the sidebar header next to the wordmark and on empty states. Nowhere else.
@@ -132,11 +132,11 @@ A slightly irregular marker swipe behind text: an SVG or `background` band cover
 - **H1 page titles:** a stroke under the title in the classroom colour (yellow outside classrooms). Smaller headings stay plain.
 - **Secondary and text buttons:** the stroke **swipes in from left to right on hover** (~180ms).
 - **Primary buttons** are solid ink pills (`--ink` fill, paper text) that lift 1px on hover.
-- **The home headline** highlights one word ("teaching").
+- **The home headline** highlights one word ("teach?").
 
 ### Colour cards
 Used as **choice cards**:
-- the **classroom grid** on the home page: one card per classroom in its colour
+- the **Up next** card on the home page, in its classroom's colour
 - the **Guided / Open mode choice** when starting a session
 
 - the **setup cards** on a new classroom (below)
@@ -162,8 +162,10 @@ All other cards are plain white panels.
 ## Layout
 
 ### App shell (Notion-style)
-- **Left sidebar** (`--panel`, 240px, 1px right border): Harkness wordmark, Home, the classroom list (each row has its colour tab), "+ New classroom", and a bottom row of three plain icons: profile, Settings, and the current theme (monitor, sun or moon), which opens a menu to change it. Saved students opens from a classroom's ⋯ options menu.
+- **Left sidebar** (`--panel`, 240px, 1px right border): Harkness wordmark, Home, the classroom list (each row has its colour tab), "+ New classroom", Activity, and a bottom row of three plain icons: profile, Settings, and the current theme (monitor, sun or moon), which opens a menu to change it. Saved students opens from a classroom's ⋯ options menu.
 - **Main area:** the graph-paper page, with content in a centred white panel (max ~960px) or directly on the paper for grid views.
+- **Home:** a launchpad, not a dashboard. One **Up next** card (a live session, else the next concept of the most recently taught classroom), then at most two concepts to review (weak first, then okay, lowest score first) and at most two others to teach. Each row starts a guided session. No scores, counts, trends or past sessions. The choices are made in `lib/home/plan.ts`.
+- **Activity:** every past session across classrooms, newest first, in one quiet list. Each opens its report; a live one goes back to class.
 - **Classroom page:** name and a "…" menu, the start card, then the concept road beside past classes and last scores. There are no tabs: Material, Concepts, Students, Past classes and Progress open from the part of the home page they belong to, each with a link back to the classroom.
 
 - **A file's page** is split by reader: **Outline** (the default: one overview, then a title, a sentence and 2–4 short points per topic), **Agent JSON** (the full structured notes the AI works from) and **Original text**. Never show raw extracted text by default.

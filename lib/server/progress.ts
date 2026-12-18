@@ -47,7 +47,10 @@ export function classroomProgress(classroomId: string, db: Db = getDb()) {
   );
 
   return {
-    concepts: concepts.map((c, i) => ({ id: c.id, title: c.title, ...progress[i] })),
+    concepts: concepts.map((c, i) => {
+      const taughtAt = strengthRows.filter((r) => r.conceptId === c.id).map((r) => r.sessionStartedAt);
+      return { id: c.id, title: c.title, ...progress[i], lastTaughtAt: taughtAt.length ? new Date(Math.max(...taughtAt)) : null };
+    }),
     taught: progress.filter((p) => p.rating !== "untaught").length,
     total: concepts.length,
     sessionCount: reportRows.length,

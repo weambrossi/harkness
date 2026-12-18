@@ -28,7 +28,7 @@ Source of truth: [SPEC.md](SPEC.md), [DESIGN.md](DESIGN.md), [GLOSSARY.md](GLOSS
 app/
   (app)/                      ← routes WITH the sidebar shell
     layout.tsx                ← sidebar + graph-paper main area
-    page.tsx                  ← Home: classroom sticky-note grid
+    page.tsx                  ← Home: what to teach next
     classrooms/[classroomId]/
       layout.tsx              ← serif title + highlighter + tabs
       material/page.tsx
@@ -39,6 +39,7 @@ app/
       sessions/[sessionId]/report/page.tsx   (M5)
       progress/page.tsx       (M8)
     classrooms/[classroomId]/saved-students/page.tsx  ← Saved students
+    activity/page.tsx         ← every past session, newest first
     settings/page.tsx
   (live)/                     ← routes WITHOUT the sidebar (focus mode)
     live/[sessionId]/page.tsx ← classroom screen (M4)

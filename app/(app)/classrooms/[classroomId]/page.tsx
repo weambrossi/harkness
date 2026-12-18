@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Pencil } from "lucide-react";
 import { METRIC_LABELS, type Metric } from "@/lib/scoring/metrics";
 import { nextConceptIndex } from "@/lib/classrooms/road";
-import { setupHiddenCookie } from "@/lib/classrooms/setup";
+import { isReadingMaterial, setupHiddenCookie } from "@/lib/classrooms/setup";
 import { needsLightInk } from "@/lib/palette";
 import { briefStatuses, ensureBriefs } from "@/lib/server/briefs";
 import { getClassroom } from "@/lib/server/classrooms";
@@ -55,13 +55,7 @@ export default async function ClassroomHome({ params }: PageProps<"/classrooms/[
   const history = sessionHistory(classroomId);
   const live = history.find((h) => h.session.status === "live")?.session;
   const latest = history.find((h) => h.report);
-  const reading = materials.some(
-    (m) =>
-      m.status === "uploaded" ||
-      m.status === "extracting" ||
-      m.conceptsStatus === "running" ||
-      (m.status === "extracted" && m.conceptsStatus === "pending"),
-  );
+  const reading = isReadingMaterial(materials);
 
   // A brand-new classroom shows only the setup cards (from the layout) until it has material or concepts.
   const settingUp = !materials.length && !concepts.length && !(await cookies()).has(setupHiddenCookie(classroomId));

@@ -5,14 +5,13 @@ import { useState, useTransition } from "react";
 import { Armchair, Pencil, Plus, Trash2 } from "lucide-react";
 import { removeStudentAction, updateStudentAction } from "@/app/actions/students";
 import { Avatar } from "@/components/avatars/avatar";
+import { ClassPeek, PEEK_MAX } from "@/components/avatars/class-peek";
 import { AddStudents, type PickView } from "@/components/students/add-students";
 import { BLANK_STUDENT, StudentEditor } from "@/components/students/student-editor";
 import { Menu, menuIconButton, menuRow } from "@/components/ui/menu";
 import type { StudentSettings } from "@/lib/students/types";
 
 export type SeatedStudent = { id: string; settings: StudentSettings };
-
-const MAX_SHOWN = 4;
 
 /** The class itself, peeking over the bottom edge of the start card. Opens a list to edit, remove or add students. */
 export function StudentsMenu({
@@ -30,8 +29,6 @@ export function StudentsMenu({
   const [editing, setEditing] = useState<SeatedStudent | null>(null);
   const [pending, start] = useTransition();
   const n = students.length;
-  const shown = students.slice(0, MAX_SHOWN);
-  const size = n === 1 ? 120 : n === 2 ? 104 : 84;
 
   return (
     <>
@@ -50,23 +47,9 @@ export function StudentsMenu({
           triggerClassName="group flex items-end gap-2 rounded-t-lg"
           trigger={
             <>
-              {/* Cropped at the card's edge, as if sitting behind it. */}
-              <span className="flex items-end overflow-hidden px-1 pt-2 max-sm:[zoom:0.72]" aria-hidden>
-                {shown.map((s, i) => (
-                  <span key={s.id} className={i ? "-ml-1" : undefined} style={{ marginBottom: -size * 0.28 }}>
-                    <Avatar
-                      avatar={s.settings.avatar}
-                      name=""
-                      size={size}
-                      state={i === shown.length - 1 ? "raised" : "idle"}
-                      showBadge={false}
-                      bobOffset={i * 0.7}
-                    />
-                  </span>
-                ))}
-              </span>
+              <ClassPeek students={students.map((s) => ({ id: s.id, avatar: s.settings.avatar }))} />
               <span className="mb-4 flex h-11 min-w-11 items-center justify-center gap-1 rounded-full bg-white px-3 text-small font-semibold text-[#1b2233] transition-transform duration-150 group-hover:-translate-y-px">
-                {n > MAX_SHOWN && <span>+{n - MAX_SHOWN}</span>}
+                {n > PEEK_MAX && <span>+{n - PEEK_MAX}</span>}
                 <Pencil size={17} strokeWidth={2} aria-hidden />
               </span>
             </>
