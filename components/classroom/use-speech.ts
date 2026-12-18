@@ -44,6 +44,8 @@ export function useSpeech(sessionId: string, onUtterance: (text: string) => void
   const vadRef = useRef(createVad({ pauseMs: TUNING.PAUSE_MS, maxSegmentMs: TUNING.MAX_SEGMENT_MS }));
   const pausedRef = useRef(false);
   const wantRef = useRef(false);
+  /** Set once the room is gone, so late transcripts are dropped. */
+  const disposedRef = useRef(false);
   const pendingRef = useRef(0);
   const chainRef = useRef<Promise<void>>(Promise.resolve());
   const mimeRef = useRef<string | null>(null);
@@ -54,8 +56,8 @@ export function useSpeech(sessionId: string, onUtterance: (text: string) => void
   }, []);
 
   const refreshStatus = useCallback(() => {
-    if (!wantRef.current) return setStatus("off");
     if (pendingRef.current > 0) return setStatus("transcribing");
+    if (!wantRef.current) return setStatus("off");
     if (pausedRef.current) return setStatus("paused");
     if (vadRef.current.speaking()) return setStatus("hearing");
     setStatus("listening");
@@ -84,7 +86,7 @@ export function useSpeech(sessionId: string, onUtterance: (text: string) => void
         const text = await request;
         pendingRef.current--;
         refreshStatus();
-        if (text && wantRef.current) {
+        if (text && !disposedRef.current) {
           setError(null);
           cbRef.current(text);
         }
@@ -147,8 +149,9 @@ export function useSpeech(sessionId: string, onUtterance: (text: string) => void
     [startRecorder, stopRecorder, refreshStatus],
   );
 
-  const shutdown = useCallback(() => {
-    stopRecorder(false);
+  /** Releases the mic; `keep` still transcribes a sentence that was under way. */
+  const shutdown = useCallback((keep: boolean) => {
+    stopRecorder(keep && vadRef.current.speaking());
     const audio = audioRef.current;
     audioRef.current = null;
     if (audio) {
@@ -205,13 +208,13 @@ export function useSpeech(sessionId: string, onUtterance: (text: string) => void
     if (wantRef.current) {
       wantRef.current = false;
       setOn(false);
-      setStatus("off");
-      shutdown();
+      shutdown(true);
+      refreshStatus();
       try {
         localStorage.setItem(PREF_KEY, "off");
       } catch {}
     } else void start();
-  }, [start, shutdown]);
+  }, [start, shutdown, refreshStatus]);
 
   /** Stop listening while a student speaks; drop anything half-heard. */
   const pause = useCallback(() => {
@@ -245,9 +248,13 @@ export function useSpeech(sessionId: string, onUtterance: (text: string) => void
   }, [supported, start]);
 
   useEffect(
-    () => () => {
-      wantRef.current = false;
-      shutdown();
+    () => {
+      disposedRef.current = false;
+      return () => {
+        disposedRef.current = true;
+        wantRef.current = false;
+        shutdown(false);
+      };
     },
     [shutdown],
   );

@@ -39,7 +39,8 @@ export function useStudentVoice(sessionId: string, hooks: { onStart?: () => void
     hooksRef.current = hooks;
   }, [hooks]);
 
-  const stop = useCallback(() => {
+  /** Silences playback without telling anyone; `stop` is the public version. */
+  const cancel = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
     const a = audioRef.current;
@@ -52,9 +53,16 @@ export function useStudentVoice(sessionId: string, hooks: { onStart?: () => void
     setVoice((v) => (v.active ? { ...v, active: false, speaking: false } : v));
   }, []);
 
+  /** Cuts the student off. Fires `onEnd` if they were talking, so the mic comes back on. */
+  const stop = useCallback(() => {
+    const wasActive = abortRef.current !== null;
+    cancel();
+    if (wasActive) hooksRef.current.onEnd?.();
+  }, [cancel]);
+
   const speak = useCallback(
     async (questionId: string) => {
-      stop();
+      cancel();
       const controller = new AbortController();
       abortRef.current = controller;
       setVoice({ ...IDLE, questionId, active: true });
@@ -143,10 +151,10 @@ export function useStudentVoice(sessionId: string, hooks: { onStart?: () => void
         if ((error as Error).name !== "AbortError") finish(true);
       }
     },
-    [sessionId, stop],
+    [sessionId, cancel],
   );
 
-  useEffect(() => () => stop(), [stop]);
+  useEffect(() => () => cancel(), [cancel]);
 
   return { voice, speak, stop };
 }
