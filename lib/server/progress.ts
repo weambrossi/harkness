@@ -1,6 +1,6 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
-import { conceptStrength, reports, sessions } from "@/db/schema";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { conceptStrength, reports, sessionConcepts, sessions } from "@/db/schema";
 import { getDb, type Db } from "@/lib/server/db";
 import { listConcepts } from "@/lib/server/concepts/queries";
 import { conceptProgress, metricTrends } from "@/lib/scoring/strength";
@@ -17,6 +17,7 @@ export function classroomProgress(classroomId: string, db: Db = getDb()) {
     .all()
     .map(({ s, startedAt }) => ({
       conceptId: s.conceptId,
+      sessionId: s.sessionId,
       sessionStartedAt: startedAt.getTime(),
       explainedScore: s.explainedScore,
       questionsScore: s.questionsScore,
@@ -33,6 +34,22 @@ export function classroomProgress(classroomId: string, db: Db = getDb()) {
     .innerJoin(sessions, eq(sessions.id, reports.sessionId))
     .where(and(eq(sessions.classroomId, classroomId), eq(sessions.status, "scored")))
     .all();
+  const overallBySession = new Map(reportRows.map(({ r }) => [r.sessionId, r.overall]));
+
+  // Open sessions list every concept as a candidate, so only Guided ones (with a position) say what was taught.
+  const pendingRows = db
+    .select({ conceptId: sessionConcepts.conceptId, startedAt: sessions.startedAt })
+    .from(sessionConcepts)
+    .innerJoin(sessions, eq(sessions.id, sessionConcepts.sessionId))
+    .where(
+      and(
+        eq(sessions.classroomId, classroomId),
+        inArray(sessions.status, ["ended", "scoring"]),
+        isNotNull(sessionConcepts.position),
+      ),
+    )
+    .all();
+
   const metrics: Metric[] = ["accuracy", "coverage", "resolving", "clarity"];
   const trends = metricTrends(
     reportRows.map(({ r, startedAt }) => ({
@@ -48,8 +65,20 @@ export function classroomProgress(classroomId: string, db: Db = getDb()) {
 
   return {
     concepts: concepts.map((c, i) => {
-      const taughtAt = strengthRows.filter((r) => r.conceptId === c.id).map((r) => r.sessionStartedAt);
-      return { id: c.id, title: c.title, ...progress[i], lastTaughtAt: taughtAt.length ? new Date(Math.max(...taughtAt)) : null };
+      const latest = strengthRows
+        .filter((r) => r.conceptId === c.id)
+        .reduce<(typeof strengthRows)[number] | null>((a, r) => (a && a.sessionStartedAt >= r.sessionStartedAt ? a : r), null);
+      const pending = pendingRows.filter((r) => r.conceptId === c.id).map((r) => r.startedAt.getTime());
+      return {
+        id: c.id,
+        title: c.title,
+        ...progress[i],
+        lastTaughtAt: latest ? new Date(latest.sessionStartedAt) : null,
+        /** The newest scored session that taught it, with that whole session's score. */
+        latestSession: latest ? { id: latest.sessionId, overall: overallBySession.get(latest.sessionId) ?? null } : null,
+        /** Start of the newest session that taught it and is still being scored. */
+        scoringSince: pending.length ? new Date(Math.max(...pending)) : null,
+      };
     }),
     taught: progress.filter((p) => p.rating !== "untaught").length,
     total: concepts.length,

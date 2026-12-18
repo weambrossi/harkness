@@ -17,6 +17,14 @@
   --focus: #2f56c4;
   --danger: #c4352f;
 
+  /* Concept mastery on the concept road: fill, and the ink that reads on it. */
+  --mastery-weak: #c4352f;
+  --mastery-weak-ink: #ffffff;
+  --mastery-okay: #f5bd1f;
+  --mastery-okay-ink: #1b2233;
+  --mastery-strong: #23784a;
+  --mastery-strong-ink: #ffffff;
+
   /* Graph paper */
   --grid: 47 86 196;
   --grid-minor: 0.035;
@@ -58,6 +66,11 @@
     --line: #2f2f2f;
     --focus: #7fa2ff;
     --danger: #e5534b;
+    --mastery-weak: #f0756c;
+    --mastery-weak-ink: #1b2233;
+    --mastery-okay: #f2c744;
+    --mastery-strong: #55c088;
+    --mastery-strong-ink: #1b2233;
     --grid: 255 255 255;
     --grid-minor: 0.03;
     --grid-major: 0.05;
@@ -78,6 +91,11 @@
   --line: #2f2f2f;
   --focus: #7fa2ff;
   --danger: #e5534b;
+  --mastery-weak: #f0756c;
+  --mastery-weak-ink: #1b2233;
+  --mastery-okay: #f2c744;
+  --mastery-strong: #55c088;
+  --mastery-strong-ink: #1b2233;
   --grid: 255 255 255;
   --grid-minor: 0.03;
   --grid-major: 0.05;
@@ -98,6 +116,12 @@
   --color-line: var(--line);
   --color-focus: var(--focus);
   --color-danger: var(--danger);
+  --color-mastery-weak: var(--mastery-weak);
+  --color-mastery-weak-ink: var(--mastery-weak-ink);
+  --color-mastery-okay: var(--mastery-okay);
+  --color-mastery-okay-ink: var(--mastery-okay-ink);
+  --color-mastery-strong: var(--mastery-strong);
+  --color-mastery-strong-ink: var(--mastery-strong-ink);
   --color-accent: var(--accent);
   --color-sticky-ink: var(--sticky-ink);
   --color-pop-yellow: var(--pop-yellow);
@@ -287,8 +311,8 @@ dialog.drawer[open] {
 
 /* Concept road stop: a chunky round button with a darker rim that presses down. */
 .road-stop {
-  --stop-fill: var(--accent);
-  --stop-rim: color-mix(in srgb, var(--accent) 72%, #000);
+  --stop-fill: var(--panel);
+  --stop-rim: color-mix(in srgb, var(--stop-fill) 72%, #000);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -309,10 +333,29 @@ dialog.drawer[open] {
   color: var(--ink-muted);
   border: 2px solid var(--stop-rim);
 }
+.road-stop-weak {
+  --stop-fill: var(--mastery-weak);
+  color: var(--mastery-weak-ink);
+}
+.road-stop-okay {
+  --stop-fill: var(--mastery-okay);
+  color: var(--mastery-okay-ink);
+}
+.road-stop-strong {
+  --stop-fill: var(--mastery-strong);
+  color: var(--mastery-strong-ink);
+}
+/* The next stop gets a ring, so its own colour stays visible. */
 .road-stop-next {
-  --stop-fill: var(--ink);
-  --stop-rim: color-mix(in srgb, var(--ink) 60%, #000);
-  color: var(--paper);
+  position: relative;
+}
+.road-stop-next::after {
+  content: "";
+  position: absolute;
+  inset: -8px -8px -15px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  pointer-events: none;
 }
 button:hover > .road-stop {
   transform: translateY(2px);
